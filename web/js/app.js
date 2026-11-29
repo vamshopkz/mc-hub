@@ -220,7 +220,7 @@
     let demo = null, raf = 0, unsub = null;
     const w = sheet('<div class="dprev' + (sk ? ' skin' : '') + '"><canvas class="dcv"></canvas>' + (sk ? '<div class="dhint">' + I('rotate', 15) + ' крути пальцем</div>' : '') + '</div><div class="dctl"></div>' +
       '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine ? ' · мой' : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div><button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
-      '<div class="dstats">' + (item.mine || item.shared ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft PE 1.20+</span></div>' +
+      '<div class="dstats">' + (item.mine || item.shared ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21+</span></div>' +
       '<p class="ddesc">' + E(item.desc) + '</p>' +
       (item.feats.length ? '<ul class="dfeats">' + item.feats.map(f => '<li>' + I('sparkle', 13) + E(f) + '</li>').join('') + '</ul>' : '') +
       '<div class="dnote' + (real ? ' ok' : '') + '">' + note + '</div>' + howHTML + '<div class="dact"></div>', 'detail', () => { if (demo) demo.stop(); cancelAnimationFrame(raf); if (unsub) unsub(); });
