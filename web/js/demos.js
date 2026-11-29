@@ -587,7 +587,7 @@
       const lg = MC.tex.get('log'), lf = MC.tex.get('leaves_snow'), pl = MC.tex.get('planks');
       const tree = (tx, h) => { for (let k = 0; k < h; k++) s.drawImage(lg, tx * bs, this.gy - (k + 1) * bs, bs, bs); for (let dy = h - 1; dy <= h + 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!(dy === h + 1 && dx !== 0)) s.drawImage(lf, (tx + dx) * bs, this.gy - (dy + 1) * bs, bs, bs); };
       tree(2, 4); tree(11, 5);
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) s.drawImage(MC.tex.get((i === 1 || i === 2) && j === 1 ? 'n:#ffcf7a' : pl), (5.5 + i) * bs, this.gy - (j + 1) * bs, bs, bs);
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) s.drawImage(((i === 1 || i === 2) && j === 1 ? MC.tex.get('n:#ffcf7a') : pl), (5.5 + i) * bs, this.gy - (j + 1) * bs, bs, bs);
       s.fillStyle = '#5a3d22'; for (let k = 0; k < 3; k++) s.fillRect((5.2 + k * 0.5) * bs, this.gy - (2.5 + k * 0.5) * bs, (4.6 - k) * bs, bs * 0.5);
       const gs = MC.tex.get('snow_side'), dt = MC.tex.get('dirt');
       for (let x = 0; x < this.W + bs; x += bs) { s.drawImage(gs, x, this.gy, bs, bs); s.drawImage(dt, x, this.gy + bs, bs, bs); }

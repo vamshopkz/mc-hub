@@ -9,7 +9,7 @@
   // скин-пак: настоящий, Minecraft добавит скин в гардероб
   function skinPack(item) {
     const skin = MC.app.skinOf(item), png = MC.canvasPNG(skin);
-    const key = ('mchub_' + safe(item.id)).toLowerCase(), ver = item.ver || '';
+    const key = ('mchub_' + item.id).replace(/[^a-z0-9_]/gi, '_').toLowerCase(), ver = item.ver || '';
     const manifest = { format_version: 1, header: { name: 'MC HUB: ' + item.name, uuid: MC.uuid(item.id + ver + ':h'), version: [1, 0, 0] }, modules: [{ type: 'skin_pack', uuid: MC.uuid(item.id + ver + ':m'), version: [1, 0, 0] }] };
     const skins = { skins: [{ localization_name: 'skin1', geometry: 'geometry.humanoid.custom', texture: 'skin1.png', type: 'free' }], serialize_name: key, localization_name: key };
     const lang = 'skinpack.' + key + '=MC HUB: ' + item.name + '\nskin.' + key + '.skin1=' + item.name + '\n';
