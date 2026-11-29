@@ -136,7 +136,7 @@
     return '<span class="cbadge">' + Math.floor(d.done / d.total * 100) + '%</span>';
   }
   function cardHTML(item) {
-    return '<div class="card' + (item.cat === 'skins' ? ' skin' : '') + '" data-id="' + E(item.id) + '"><div class="cimg"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span>' + (item.mine ? '<span class="cmy">МОЙ</span>' : '') + dlBadge(item) + '</div><div class="ctitle">' + E(item.name) + '</div><div class="cmeta"><span>' + (item.mine ? I('edit', 12) + ' мой скин' : I('download', 12) + ' ' + MC.fmtCount(item.dl)) + '</span><span>' + MC.fmtMB(item.size) + '</span></div></div>';
+    return '<div class="card' + (item.cat === 'skins' ? ' skin' : '') + '" data-id="' + E(item.id) + '"><div class="cimg"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span>' + (item.mine ? '<span class="cmy">МОЙ</span>' : '') + (item.cat !== 'skins' && MC.packs.real(item) ? '<span class="creal">' + I('check', 12) + 'в игре</span>' : '') + dlBadge(item) + '</div><div class="ctitle">' + E(item.name) + '</div><div class="cmeta"><span>' + (item.mine ? I('edit', 12) + ' мой скин' : I('download', 12) + ' ' + MC.fmtCount(item.dl)) + '</span><span>' + MC.fmtMB(item.size) + '</span></div></div>';
   }
   function fillGrid(grid, items, empty) {
     grid.innerHTML = items.length ? items.map(cardHTML).join('') : '<div class="empty">' + (empty || 'Ничего не найдено') + '</div>';
@@ -212,14 +212,18 @@
     const item = app.byId(id); if (!item) return;
     const sk = item.cat === 'skins', sh = item.cat === 'shaders';
     const real = MC.packs.real(item);
-    const note = real ? I('check', 16) + ' Работает в Minecraft: скин появится в гардеробе (раздел «Классические скины» → пак MC HUB).' : I('info', 16) + ' Превью-версия: в Minecraft сейчас добавится пак с картинкой и описанием. ' + (sh ? 'Живой эффект можно потрогать прямо здесь.' : 'Сам ' + (item.cat === 'mods' ? 'мод' : 'чит') + ' появится в следующих версиях MC HUB.');
+    const note = real ? I('check', 16) + ' Работает в Minecraft!' : I('info', 16) + ' Превью-версия: в Minecraft сейчас добавится пак с картинкой и описанием. ' + (sh ? 'Живой эффект можно потрогать прямо здесь.' : 'Сам ' + (item.cat === 'mods' ? 'мод' : 'чит') + ' появится в следующих версиях MC HUB.');
+    let how = '';
+    if (sk) how = '<li>Нажми «Скачать», потом «Открыть» → «Открыть в Minecraft».</li><li>В Minecraft открой «Гардероб» → «Классические скины» → пак «MC HUB: ' + E(item.name) + '».</li><li>Ещё можно нажать «Сохранить картинку скина» и загрузить её в гардеробе.</li>';
+    else if (real) how = '<li>Нажми «Скачать», потом «Открыть» → «Открыть в Minecraft».</li><li>В Minecraft открой настройки мира → «Наборы параметров поведения» → «MC HUB: ' + E(item.name) + '» → «Активировать». Включать читы не нужно.</li><li>' + E(MC.addons.how(item)) + '</li>';
+    const howHTML = how ? '<div class="dhow"><b>Как включить</b><ol>' + how + '</ol></div>' : '';
     let demo = null, raf = 0, unsub = null;
     const w = sheet('<div class="dprev' + (sk ? ' skin' : '') + '"><canvas class="dcv"></canvas>' + (sk ? '<div class="dhint">' + I('rotate', 15) + ' крути пальцем</div>' : '') + '</div><div class="dctl"></div>' +
       '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine ? ' · мой' : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div><button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
       '<div class="dstats">' + (item.mine || item.shared ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft PE 1.20+</span></div>' +
       '<p class="ddesc">' + E(item.desc) + '</p>' +
       (item.feats.length ? '<ul class="dfeats">' + item.feats.map(f => '<li>' + I('sparkle', 13) + E(f) + '</li>').join('') + '</ul>' : '') +
-      '<div class="dnote' + (real ? ' ok' : '') + '">' + note + '</div><div class="dact"></div>', 'detail', () => { if (demo) demo.stop(); cancelAnimationFrame(raf); if (unsub) unsub(); });
+      '<div class="dnote' + (real ? ' ok' : '') + '">' + note + '</div>' + howHTML + '<div class="dact"></div>', 'detail', () => { if (demo) demo.stop(); cancelAnimationFrame(raf); if (unsub) unsub(); });
     const cv = $('.dcv', w), dpr = Math.min(2, window.devicePixelRatio || 1);
     const [cw, ch] = previewSize(w, sk ? 0.82 : 0.625);
     cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);

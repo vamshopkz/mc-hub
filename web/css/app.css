@@ -65,6 +65,10 @@ input { font: inherit; user-select: text; -webkit-user-select: text; }
 .cmeta { display: flex; justify-content: space-between; gap: 6px; margin: 5px 2px 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .cmeta span { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 .cmy { position: absolute; left: 6px; top: 6px; padding: 3px 7px; border-radius: 7px; background: #8f22ff; font-size: 10.5px; font-weight: 800; letter-spacing: .4px; }
+.creal { position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 3px; padding: 3px 7px 3px 5px; border-radius: 8px; background: rgba(28, 140, 70, .92); font-size: 10.5px; font-weight: 800; letter-spacing: .3px; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+.dhow { margin-top: 12px; padding: 12px 14px 12px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(150, 110, 255, .3); font-size: 14px; line-height: 1.45; color: #e6def3; }
+.dhow b { display: block; margin-bottom: 6px; font-size: 15px; color: #fff; }
+.dhow ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .cbadge { position: absolute; right: 6px; top: 6px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px; display: grid; place-items: center; background: rgba(20, 10, 40, .8); border: 1.5px solid #a77bff; font-size: 11px; font-weight: 800; }
 .cbadge.ok { background: #8f22ff; border-color: #c9a6ff; padding: 0; width: 26px; }
 .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 40px 10px; font-weight: 600; }

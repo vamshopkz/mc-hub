@@ -3,8 +3,8 @@
 (function () {
   const P = MC.packs = {};
   const safe = s => String(s).replace(/[^a-z0-9_-]/gi, '_');
-  P.fileName = item => 'MCHub_' + safe(item.id) + '.mcpack';
-  P.real = item => item.cat === 'skins';
+  P.fileName = item => 'MCHub_' + safe(item.id) + '.' + (MC.addons && MC.addons.has(item) ? MC.addons.kind(item) : 'mcpack');
+  P.real = item => item.cat === 'skins' || (MC.addons && MC.addons.has(item));
 
   // скин-пак: настоящий, Minecraft добавит скин в гардероб
   function skinPack(item) {
@@ -27,7 +27,7 @@
     const manifest = { format_version: 2, header: { name: 'MC HUB: ' + item.name, description: item.desc.slice(0, 110) + ' (превью-версия MC HUB)', uuid: MC.uuid(item.id + ':h'), version: [1, 0, 0], min_engine_version: [1, 20, 0] }, modules: [{ type: 'resources', uuid: MC.uuid(item.id + ':m'), version: [1, 0, 0] }] };
     return MC.zip([{ name: 'manifest.json', data: JSON.stringify(manifest, null, 2) }, { name: 'pack_icon.png', data: MC.canvasPNG(icon) }]);
   }
-  P.build = item => item.cat === 'skins' ? skinPack(item) : previewPack(item);
+  P.build = item => item.cat === 'skins' ? skinPack(item) : (MC.addons && MC.addons.has(item)) ? MC.addons.build(item).bytes : previewPack(item);
   P.skinPNG = item => MC.canvasPNG(MC.app.skinOf(item));
 
   function browserSave(name, bytes, mime) {

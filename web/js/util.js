@@ -1,7 +1,7 @@
 'use strict';
 // MC HUB — общие помощники: случайные числа, zip, uuid, цвета, иконки, логотип, фон.
 const MC = window.MC = {};
-MC.VERSION = '1.0.1';
+MC.VERSION = '1.1.0';
 MC.SITE = 'https://vamshopkz.github.io/mc-hub/';
 MC.REPO = 'https://github.com/vamshopkz/mc-hub';
 MC.APK = 'https://github.com/vamshopkz/mc-hub/releases/latest/download/MCHub.apk';
