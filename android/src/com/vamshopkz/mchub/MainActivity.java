@@ -1,0 +1,248 @@
+package com.vamshopkz.mchub;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    static final String MINECRAFT = "com.mojang.minecraftpe";
+    WebView web;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        web.setBackgroundColor(0xff08050f);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setTextZoom(100);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.addJavascriptInterface(new Bridge(), "MCHubNative");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("file".equals(u.getScheme())) return false;
+                openExternal(u.toString());
+                return true;
+            }
+        });
+        setContentView(web);
+        if (state != null) web.restoreState(state);
+        else web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("(window.MC&&MC.onBack)?MC.onBack():false", new android.webkit.ValueCallback<String>() {
+            @Override
+            public void onReceiveValue(String v) {
+                if (!"true".equals(v)) finish();
+            }
+        });
+    }
+
+    void openExternal(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            Toast.makeText(this, "Не получилось открыть ссылку", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    static String mimeFor(String name) {
+        return name.toLowerCase(Locale.ROOT).endsWith(".png") ? "image/png" : "application/octet-stream";
+    }
+
+    File writeShare(String name, String b64) throws Exception {
+        File dir = new File(getCacheDir(), "share");
+        if (!dir.exists()) dir.mkdirs();
+        File f = new File(dir, name.replaceAll("[^A-Za-z0-9._-]", "_"));
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write(Base64.decode(b64, Base64.DEFAULT));
+        }
+        return f;
+    }
+
+    class Bridge {
+        @JavascriptInterface
+        public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void openUrl(String url) {
+            runOnUiThread(new Runnable() { public void run() { openExternal(url); } });
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "Поделиться"));
+            } });
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(new Runnable() { public void run() {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("MC HUB", text));
+            } });
+        }
+
+        // все версии Minecraft на телефоне: оригинал и другие
+        @JavascriptInterface
+        public String apps() {
+            JSONArray arr = new JSONArray();
+            try {
+                PackageManager pm = getPackageManager();
+                HashSet<String> seen = new HashSet<>();
+                try {
+                    pm.getPackageInfo(MINECRAFT, 0);
+                    JSONObject o = new JSONObject();
+                    o.put("pkg", MINECRAFT);
+                    o.put("label", String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(MINECRAFT, 0))));
+                    o.put("orig", true);
+                    arr.put(o);
+                    seen.add(MINECRAFT);
+                } catch (Exception ignored) {
+                }
+                Intent main = new Intent(Intent.ACTION_MAIN);
+                main.addCategory(Intent.CATEGORY_LAUNCHER);
+                List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
+                for (ResolveInfo ri : list) {
+                    String pkg = ri.activityInfo.packageName;
+                    if (seen.contains(pkg) || pkg.equals(getPackageName())) continue;
+                    String label = String.valueOf(ri.loadLabel(pm));
+                    String l = (pkg + " " + label).toLowerCase(Locale.ROOT);
+                    if (l.contains("minecraft") || l.contains("mojang") || l.contains("майнкрафт") || l.contains("craft")) {
+                        JSONObject o = new JSONObject();
+                        o.put("pkg", pkg);
+                        o.put("label", label);
+                        o.put("orig", false);
+                        arr.put(o);
+                        seen.add(pkg);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            return arr.toString();
+        }
+
+        // открыть файл .mcpack в выбранном Minecraft (или выбрать приложение)
+        @JavascriptInterface
+        public String open(String name, String b64, String pkg) {
+            try {
+                File f = writeShare(name, b64);
+                Uri uri = Uri.parse("content://" + Files.AUTH + "/" + Uri.encode(f.getName()));
+                String[] types = {mimeFor(name), "application/zip", "*/*"};
+                if (pkg != null && !pkg.isEmpty()) {
+                    for (String t : types) {
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(uri, t);
+                        i.setPackage(pkg);
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        if (!getPackageManager().queryIntentActivities(i, 0).isEmpty()) {
+                            startActivity(i);
+                            return "ok";
+                        }
+                    }
+                    return "nofilter";
+                }
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, mimeFor(name));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Intent ch = Intent.createChooser(i, "Открыть в Minecraft");
+                ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(new Runnable() { public void run() {
+                    try {
+                        startActivity(ch);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "Нет приложения для этого файла", Toast.LENGTH_SHORT).show();
+                    }
+                } });
+                return "ok";
+            } catch (Exception e) {
+                return "error";
+            }
+        }
+
+        // сохранить файл в «Загрузки/MC HUB»
+        @JavascriptInterface
+        public String saveFile(String name, String b64, String mime) {
+            try {
+                byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/MC HUB");
+                    Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (u == null) return "error";
+                    try (OutputStream o = getContentResolver().openOutputStream(u)) {
+                        o.write(data);
+                    }
+                    return "ok";
+                }
+                File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                if (dir == null) return "error";
+                dir.mkdirs();
+                try (FileOutputStream o = new FileOutputStream(new File(dir, name))) {
+                    o.write(data);
+                }
+                return "ok";
+            } catch (Exception e) {
+                return "error";
+            }
+        }
+    }
+}
