@@ -25,7 +25,7 @@ git init -q -b gh-pages
 git add -A
 git -c user.name="$LOGIN" -c user.email="$LOGIN@users.noreply.github.com" commit -q -m "Сайт MC HUB $VER" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git $CRED push -q -f "https://github.com/$REPO.git" gh-pages
-$GH api "repos/$REPO/pages" >/dev/null 2>&1 || $GH api -X POST "repos/$REPO/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null
+$GH api "repos/$REPO/pages" >/dev/null 2>&1 || $GH api -X POST "repos/$REPO/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 || true
 cp $HERE/web/version.json $HERE/build/version.json
 if $GH release view "v$VER" -R $REPO >/dev/null 2>&1; then
   $GH release upload "v$VER" $HERE/build/MCHub.apk $HERE/build/version.json -R $REPO --clobber
