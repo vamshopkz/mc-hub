@@ -13,7 +13,24 @@
   const mySkins = () => MC.store.get('myskins', []);
   app.mySkins = mySkins;
   const myItems = () => mySkins().map(s => ({ id: 'my-' + s.id, cat: 'skins', name: s.name, size: 0.1, dl: 0, mine: true, ver: String(s.ver || ''), desc: 'Твой скин из редактора MC HUB. Его можно скачать в Minecraft, изменить или отправить другу ссылкой.', feats: ['Скин-пак для Minecraft', 'Можно изменить в редакторе', 'Можно отправить другу ссылкой'], tags: ['мой', 'свой'] }));
-  app.items = () => myItems().concat(MC.catalog);
+  const aiLocal = () => MC.store.get('aiItems', []);
+  const builtAI = new Map();
+  function aiItem(spec, extra) {
+    const ver = String(MC.hash(JSON.stringify(spec))), k = spec.id + '|' + ver;
+    let it = builtAI.get(k);
+    if (!it) { try { it = MC.ai.build(spec); it.ver = ver; } catch (e) { console.error('ai item', e); return null; } builtAI.set(k, it); }
+    return Object.assign(it, extra || {});
+  }
+  app.aiItems = () => {
+    const mine = aiLocal().map(sp => aiItem(sp, { aiMine: true, by: MC.store.get('nick', '') || 'я' })).filter(Boolean), ids = new Set(mine.map(i => i.id));
+    const com = (MC.net ? MC.net.items() : []).filter(o => !ids.has(o.spec.id)).sort((a, b) => b.ts - a.ts).map(o => aiItem(o.spec, { community: true, by: o.by })).filter(Boolean);
+    return mine.concat(com);
+  };
+  app.saveAI = function (spec) { const list = aiLocal().filter(x => x.id !== spec.id); list.unshift(spec); MC.store.set('aiItems', list.slice(0, 60)); refreshGrid(); };
+  app.deleteAI = function (id) { MC.store.set('aiItems', aiLocal().filter(x => x.id !== id)); if (MC.net) MC.net.unpublish(id); refreshGrid(); };
+  app.isPublished = id => !!(MC.net && MC.net.items().some(o => o.spec.id === id));
+  const photos = () => MC.store.get('photos', {});
+  app.items = () => myItems().concat(app.aiItems(), MC.catalog);
   app.byId = id => app.items().find(i => i.id === id) || (app.temp && app.temp.id === id ? app.temp : null);
   const skinCache = new Map();
   app.skinOf = function (item) {
@@ -44,6 +61,7 @@
     else MC.art.draw(cv, item.art, item.id);
   };
   function thumbURL(item) {
+    const ph = photos()[item.id]; if (ph) return ph;
     const k = tkey(item); let u = thumbs.get(k); if (u) return u;
     const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.round(180 * dpr), h = item.cat === 'skins' ? Math.round(w * 1.25) : Math.round(w * 0.625);
     const cv = MC.canvas(w, h);
@@ -136,13 +154,23 @@
     return '<span class="cbadge">' + Math.floor(d.done / d.total * 100) + '%</span>';
   }
   function cardHTML(item) {
-    return '<div class="card' + (item.cat === 'skins' ? ' skin' : '') + '" data-id="' + E(item.id) + '"><div class="cimg"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span>' + (item.mine ? '<span class="cmy">МОЙ</span>' : '') + (item.cat !== 'skins' && MC.packs.real(item) ? '<span class="creal">' + I('check', 12) + 'в игре</span>' : '') + dlBadge(item) + '</div><div class="ctitle">' + E(item.name) + '</div><div class="cmeta"><span>' + (item.mine ? I('edit', 12) + ' мой скин' : I('download', 12) + ' ' + MC.fmtCount(item.dl)) + '</span><span>' + MC.fmtMB(item.size) + '</span></div></div>';
+    const real = item.cat === 'skins' || MC.packs.real(item), inB = buildSet().has(item.id);
+    const tagL = item.mine || item.aiMine ? '<span class="cmy">МОЙ</span>' : item.community ? '<span class="cmy by">' + I('user', 11) + E(item.by || 'игрок') + '</span>' : '';
+    const meta = item.mine ? I('edit', 12) + ' мой скин' : item.aiMine ? I('sparkle', 12) + ' создано ИИ' : item.community ? I('sparkle', 12) + ' от игрока' : I('download', 12) + ' ' + MC.fmtCount(item.dl);
+    return '<div class="card' + (item.cat === 'skins' ? ' skin' : '') + (real ? '' : ' soon') + '" data-id="' + E(item.id) + '"><div class="cimg"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span>' + tagL + (item.cat !== 'skins' ? (real ? '<span class="creal">' + I('check', 12) + 'в игре</span>' : '<span class="creal soon">скоро</span>') : '') + (inB ? '<span class="cinb">' + I('layers', 13) + '</span>' : '') + dlBadge(item) + '</div><div class="ctitle">' + E(item.name) + '</div><div class="cmeta"><span>' + meta + '</span><span>' + MC.fmtMB(item.size) + '</span></div></div>';
   }
-  function fillGrid(grid, items, empty) {
-    grid.innerHTML = items.length ? items.map(cardHTML).join('') : '<div class="empty">' + (empty || 'Ничего не найдено') + '</div>';
+  function fillGrid(grid, items, empty, pre) {
+    grid.innerHTML = (pre || '') + (items.length ? items.map(cardHTML).join('') : '<div class="empty">' + (empty || 'Ничего не найдено') + '</div>');
     app.watchImgs(grid);
   }
-  function gridClicks(grid, fn) { grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (c) (fn || openItem)(c.dataset.id); }); }
+  function gridClicks(grid, fn) { grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; if (c.dataset.act === 'ai') return state.tab === 'skins' ? openCreate() : openAI(state.tab); if (c.dataset.act === 'build') return openBuild(); (fn || openItem)(c.dataset.id); }); }
+  const WORD = { mods: 'мод', shaders: 'шейдер', skins: 'скин', cheats: 'чит' };
+  function specialCards(tab) {
+    const sk = tab === 'skins' ? ' skin' : '', n = buildSet().size;
+    let h = '<div class="card special' + sk + '" data-act="ai"><div class="cimg sp"><span class="spic">' + I('plus', 40) + '</span><span class="spai">' + I('sparkle', 14) + 'ИИ</span></div><div class="ctitle">' + (tab === 'skins' ? 'Создать скин' : 'Создать с ИИ') + '</div><div class="cmeta"><span>свой ' + WORD[tab] + '</span></div></div>';
+    if (tab !== 'skins') h += '<div class="card special build" data-act="build"><div class="cimg sp b"><span class="spic">' + I('layers', 38) + '</span>' + (n ? '<span class="spn">' + n + '</span>' : '') + '</div><div class="ctitle">Моя сборка</div><div class="cmeta"><span>всё в одном паке</span></div></div>';
+    return h;
+  }
 
   // ---------- главный экран ----------
   let main = null;
@@ -169,12 +197,11 @@
   app.updateAvatars = () => $$('.hb.ava').forEach(b => { b.innerHTML = avatarHTML(); });
   function buildMain() {
     main = document.createElement('div'); main.className = 'screen main';
-    main.innerHTML = header() + '<nav class="tabs" role="tablist">' + MC.CATS.map(c => '<button class="tab' + (c.id === state.tab ? ' on' : '') + '" data-tab="' + c.id + '">' + c.name + '</button>').join('') + '</nav><div class="grid"></div><button class="fab" aria-label="Создать скин">' + I('plus', 32) + '</button>';
+    main.innerHTML = header() + '<nav class="tabs" role="tablist">' + MC.CATS.map(c => '<button class="tab' + (c.id === state.tab ? ' on' : '') + '" data-tab="' + c.id + '">' + c.name + '</button>').join('') + '</nav><div class="grid"></div>';
     root.appendChild(main);
     headerClicks($('.hdr', main));
     $('.tabs', main).addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setTab(b.dataset.tab); });
     gridClicks($('.grid', main));
-    $('.fab', main).onclick = openCreate;
     let sx = null, sy = 0;
     $('.grid', main).addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
     $('.grid', main).addEventListener('touchend', e => {
@@ -192,8 +219,9 @@
   }
   function refreshGrid() {
     if (!main) return;
-    const items = state.tab === 'skins' ? app.items().filter(i => i.cat === 'skins') : MC.catalog.filter(i => i.cat === state.tab);
-    fillGrid($('.grid', main), items);
+    const all = app.items().filter(i => i.cat === state.tab), user = all.filter(i => i.mine || i.aiMine || i.community), cat = all.filter(i => !(i.mine || i.aiMine || i.community));
+    const ok = i => i.cat === 'skins' || MC.packs.real(i);
+    fillGrid($('.grid', main), user.concat(cat.filter(ok), cat.filter(i => !ok(i))), null, specialCards(state.tab));
     main.classList.toggle('skins', state.tab === 'skins');
   }
   app.refreshGrid = refreshGrid;
@@ -212,15 +240,15 @@
     const item = app.byId(id); if (!item) return;
     const sk = item.cat === 'skins', sh = item.cat === 'shaders';
     const real = MC.packs.real(item);
-    const note = real ? I('check', 16) + ' Работает в Minecraft!' : I('info', 16) + ' Превью-версия: в Minecraft сейчас добавится пак с картинкой и описанием. ' + (sh ? 'Живой эффект можно потрогать прямо здесь.' : 'Сам ' + (item.cat === 'mods' ? 'мод' : 'чит') + ' появится в следующих версиях MC HUB.');
+    const note = real ? I('check', 16) + ' Работает в Minecraft!' + (item.community ? ' Создал игрок ' + E(item.by || '') + ' с помощью ИИ.' : item.aiMine ? ' Ты создал это с помощью ИИ.' : '') : I('info', 16) + ' Скоро: этот мод ещё делается и пока не работает в Minecraft. Попроси ИИ сделать похожий — «+ Создать с ИИ».';
     let how = '';
     if (sk) how = '<li>Нажми «Скачать», потом «Открыть» → «Открыть в Minecraft».</li><li>В Minecraft открой «Гардероб» → «Классические скины» → пак «MC HUB: ' + E(item.name) + '».</li><li>Ещё можно нажать «Сохранить картинку скина» и загрузить её в гардеробе.</li>';
     else if (real) how = '<li>Нажми «Скачать», потом «Открыть» → «Открыть в Minecraft».</li><li>В Minecraft открой настройки мира → «Наборы параметров поведения» → «MC HUB: ' + E(item.name) + '» → «Активировать». Включать читы не нужно.</li><li>' + E(MC.addons.how(item)) + '</li>';
     const howHTML = how ? '<div class="dhow"><b>Как включить</b><ol>' + how + '</ol></div>' : '';
     let demo = null, raf = 0, unsub = null;
     const w = sheet('<div class="dprev' + (sk ? ' skin' : '') + '"><canvas class="dcv"></canvas>' + (sk ? '<div class="dhint">' + I('rotate', 15) + ' крути пальцем</div>' : '') + '</div><div class="dctl"></div>' +
-      '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine ? ' · мой' : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div><button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
-      '<div class="dstats">' + (item.mine || item.shared ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21+</span></div>' +
+      '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine || item.aiMine ? ' · мой' : '') + (item.community ? ' · от ' + E(item.by || 'игрока') : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div><button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
+      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21+</span></div>' +
       '<p class="ddesc">' + E(item.desc) + '</p>' +
       (item.feats.length ? '<ul class="dfeats">' + item.feats.map(f => '<li>' + I('sparkle', 13) + E(f) + '</li>').join('') + '</ul>' : '') +
       '<div class="dnote' + (real ? ' ok' : '') + '">' + note + '</div>' + howHTML + '<div class="dact"></div>', 'detail', () => { if (demo) demo.stop(); cancelAnimationFrame(raf); if (unsub) unsub(); });
@@ -252,7 +280,8 @@
       cv.addEventListener('pointermove', e => { if (drag == null) return; yaw += (e.clientX - drag) * 0.012; drag = e.clientX; });
       const up = () => { drag = null; idle = 0; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     } else {
-      setTimeout(() => { try { MC.art.draw(cv, item.art, item.id); } catch (e) { console.error(e); } }, 30);
+      const ph = photos()[item.id];
+      setTimeout(() => { try { if (ph) { const im = new Image(); im.onload = () => { const x = cv.getContext('2d'), r = Math.max(cv.width / im.width, cv.height / im.height); x.drawImage(im, (cv.width - im.width * r) / 2, (cv.height - im.height * r) / 2, im.width * r, im.height * r); }; im.src = ph; } else MC.art.draw(cv, item.art, item.id); } catch (e) { console.error(e); } }, 30);
     }
     $('.shr', w).onclick = () => shareItem(item);
     const act = $('.dact', w);
@@ -260,10 +289,14 @@
       const d = MC.dl.get(item.id);
       let h = '';
       if (item.shared) h = '<button class="btn grad big save">' + I('save', 22) + ' СОХРАНИТЬ В МОИ СКИНЫ</button>';
+      else if (!real) h = '<button class="btn ghost big soonb" disabled>' + I('info', 20) + ' СКОРО В MINECRAFT</button><button class="btn grad aiwish">' + I('sparkle', 18) + ' Сделать похожий с ИИ</button>';
       else if (!d) h = '<button class="btn grad big get">' + I('download', 22) + ' СКАЧАТЬ</button>';
       else if (MC.dl.done(d)) h = '<button class="btn grad big open">' + I('cube', 22) + ' ОТКРЫТЬ</button>';
       else { const p = Math.floor(d.done / d.total * 100); h = '<div class="dprog"><div class="bar"><i style="width:' + p + '%"></i></div><div class="dinfo">' + p + '% • ' + MC.fmtMB(d.done) + ' / ' + MC.fmtMB(d.total) + (d.paused ? ' • пауза' : '') + '</div></div><div class="row2"><button class="btn ghost pz">' + I(d.paused ? 'play' : 'pause', 18) + (d.paused ? ' Дальше' : ' Пауза') + '</button><button class="btn ghost todl">' + I('download', 18) + ' Загрузки</button></div>'; }
-      h += '<div class="row2"><button class="btn ghost shr2">' + I('share', 18) + ' Поделиться</button>' + (sk ? '<button class="btn ghost edit">' + I('edit', 18) + ' Изменить</button>' : '') + '</div>';
+      h += '<div class="row2"><button class="btn ghost shr2">' + I('share', 18) + ' Поделиться</button>' + (sk ? '<button class="btn ghost edit">' + I('edit', 18) + ' Изменить</button>' : real ? '<button class="btn ghost tob' + (buildSet().has(item.id) ? ' on' : '') + '">' + I('layers', 18) + (buildSet().has(item.id) ? ' В сборке ✓' : ' В сборку') + '</button>' : '') + '</div>';
+      if (item.aiMine) h += '<div class="row2"><button class="btn ghost pub">' + I('sparkle', 18) + (app.isPublished(item.id) ? ' Убрать из общего' : ' Опубликовать для всех') + '</button><button class="btn ghost aiedit">' + I('edit', 18) + ' Изменить с ИИ</button></div><button class="btn link delai">' + I('trash', 16) + ' Удалить</button>';
+      if (item.community) h += '<button class="btn ghost keep">' + I('save', 18) + ' Сохранить себе и изменить с ИИ</button>';
+      if (!sk && real) h += '<button class="btn link photo">' + I('image', 16) + (photos()[item.id] ? ' Заменить фото из игры' : ' Добавить своё фото из игры') + '</button>';
       if (item.mine) h += '<button class="btn link delskin">' + I('trash', 16) + ' Удалить скин</button>';
       if (act._h !== h) { act._h = h; act.innerHTML = h; }
     };
@@ -276,6 +309,13 @@
       else if (b.classList.contains('shr2')) shareItem(item);
       else if (b.classList.contains('edit')) editSkin(item);
       else if (b.classList.contains('save')) { const nid = app.saveMySkin({ canvas: app.skinOf(item), name: item.name }); app.close().then(() => { setTab('skins'); app.toast('Скин сохранён в «Мои скины»'); openItem(nid); }); }
+      else if (b.classList.contains('tob')) { toggleBuild(item.id); act._h = ''; render(); }
+      else if (b.classList.contains('aiwish')) app.close().then(() => openAI(item.cat, item.name + ': ' + item.desc));
+      else if (b.classList.contains('pub')) { if (app.isPublished(item.id)) { MC.net.unpublish(item.id); app.toast('Убрано из общего каталога'); } else { const r = MC.net.publish(item.spec, MC.store.get('nick', '') || 'Игрок'); app.toast(r === 'ok' ? 'Опубликовано! Теперь это видят все игроки MC HUB' : 'Нельзя опубликовать: есть плохие слова'); } act._h = ''; render(); }
+      else if (b.classList.contains('aiedit')) app.close().then(() => openAI(item.cat, null, item.spec));
+      else if (b.classList.contains('keep')) { const sp = Object.assign({}, item.spec, { id: 'u-' + Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36) }); app.saveAI(sp); app.close().then(() => openAI(item.cat, null, sp)); }
+      else if (b.classList.contains('delai')) dialog({ title: 'Удалить «' + E(item.name) + '»?', text: 'Он пропадёт и из общего каталога.', yes: 'УДАЛИТЬ', onYes: () => { app.deleteAI(item.id); app.close(); app.toast('Удалено'); } });
+      else if (b.classList.contains('photo')) pickPhoto(item, () => { act._h = ''; render(); refreshGrid(); });
       else if (b.classList.contains('delskin')) dialog({ title: 'Удалить скин «' + E(item.name) + '»?', text: 'Его нельзя будет вернуть.', yes: 'УДАЛИТЬ', onYes: () => { app.deleteMySkin(item.id); app.close(); app.toast('Скин удалён'); } });
     });
     render(); unsub = MC.dl.on(render);
@@ -293,11 +333,12 @@
 
   // ---------- открыть в Minecraft ----------
   function openInMC(item) {
-    const w = sheet('<div class="osheet"><div class="othumb' + (item.cat === 'skins' ? ' skin' : '') + '"><img data-id="' + E(item.id) + '" alt=""></div><h3>' + E(item.name) + '</h3><p class="muted">' + I('check', 15) + ' Скачано и готово</p><div class="ostage"></div></div>', 'open');
+    let bimg = ''; if (item.build) { const c = MC.canvas(224, 224); app.drawBuildIcon(c, item.buildItems || []); bimg = c.toDataURL(); }
+    const w = sheet('<div class="osheet"><div class="othumb' + (item.cat === 'skins' ? ' skin' : '') + '">' + (item.build ? '<img src="' + bimg + '" alt="">' : '<img data-id="' + E(item.id) + '" alt="">') + '</div><h3>' + E(item.name) + '</h3><p class="muted">' + I('check', 15) + (item.build ? ' Сборка готова: ' + item.buildItems.length + ' шт. в одном паке' : ' Скачано и готово') + '</p><div class="ostage"></div></div>', 'open');
     app.watchImgs(w);
     const st = $('.ostage', w);
     const first = () => {
-      st.innerHTML = '<button class="btn grad big go">' + I('cube', 22) + ' ОТКРЫТЬ В MINECRAFT</button>' + (item.cat === 'skins' ? '<button class="btn ghost png">' + I('image', 20) + ' Сохранить картинку скина</button>' : '') + '<div class="row2"><button class="btn ghost shr">' + I('share', 18) + ' Поделиться</button><button class="btn ghost del">' + I('trash', 18) + ' Удалить</button></div>';
+      st.innerHTML = '<button class="btn grad big go">' + I('cube', 22) + ' ОТКРЫТЬ В MINECRAFT</button>' + (item.cat === 'skins' ? '<button class="btn ghost png">' + I('image', 20) + ' Сохранить картинку скина</button>' : '') + (item.build ? '' : '<div class="row2"><button class="btn ghost shr">' + I('share', 18) + ' Поделиться</button><button class="btn ghost del">' + I('trash', 18) + ' Удалить</button></div>');
     };
     const choose = () => {
       let apps = [];
@@ -433,13 +474,15 @@
   function openProfile() {
     const nick = MC.store.get('nick', ''), done = MC.dl.list().filter(d => MC.dl.done(d)).length;
     const w = sheet('<div class="prof"><div class="pava">' + avatarHTML() + '</div><input class="pnick" maxlength="20" placeholder="Твой ник" value="' + E(nick) + '"><div class="pstats"><div><b>' + done + '</b><span>скачано</span></div><div><b>' + mySkins().length + '</b><span>моих скинов</span></div><div><b>' + MC.catalog.length + '</b><span>в каталоге</span></div></div>' +
-      '<div class="plist"><button data-p="dls">' + I('download', 22) + 'Загрузки</button><button data-p="my">' + I('edit', 22) + 'Мои скины</button><button data-p="ava">' + I('user', 22) + 'Выбрать аватар</button>' +
+      '<div class="plist"><button data-p="ai">' + I('sparkle', 22) + 'Создать с ИИ</button><button data-p="build">' + I('layers', 22) + 'Моя сборка</button><button data-p="dls">' + I('download', 22) + 'Загрузки</button><button data-p="my">' + I('edit', 22) + 'Мои скины</button><button data-p="ava">' + I('user', 22) + 'Выбрать аватар</button>' +
       (MC.isApp ? '<button data-p="upd">' + I('rotate', 22) + 'Проверить обновление<span class="pupd"></span></button>' : '<button data-p="apk">' + I('android', 22) + 'Скачать приложение для Android</button>') +
       '<button data-p="gh">' + I('github', 22) + 'MC HUB на GitHub</button></div><p class="pfoot">MC HUB ' + MC.VERSION + ' · фанатское приложение, не связано с Mojang и Microsoft. Minecraft — товарный знак Mojang.</p></div>', 'profile');
     $('.pnick', w).oninput = e => MC.store.set('nick', e.target.value);
     $('.plist', w).onclick = e => {
       const b = e.target.closest('[data-p]'); if (!b) return; const p = b.dataset.p;
-      if (p === 'dls') app.close().then(openDownloads);
+      if (p === 'ai') app.close().then(() => openAI(state.tab));
+      else if (p === 'build') app.close().then(openBuild);
+      else if (p === 'dls') app.close().then(openDownloads);
       else if (p === 'my') app.close().then(() => { setTab('skins'); if (!mySkins().length) app.toast('Своих скинов пока нет — нажми «+»'); });
       else if (p === 'ava') pickSkin('Выбери аватар', id => { MC.store.set('avatar', id); app.updateAvatars(); app.toast('Аватар обновлён'); });
       else if (p === 'apk') openURL(MC.APK);
@@ -456,7 +499,8 @@
     gridClicks($('.grid', el), id => app.close().then(() => cb(id)));
   }
   function openCreate() {
-    const w = sheet('<div class="create"><h3>Новый скин</h3><p class="muted">Нарисуй свой скин с нуля или возьми любой из каталога и измени его.</p><button class="cbtn blank"><span class="cbi">' + I('brush', 30) + '</span><span><b>Нарисовать свой</b><small>Начать с простого человечка</small></span></button><button class="cbtn from"><span class="cbi">' + I('layers', 30) + '</span><span><b>Взять скин из каталога</b><small>Выбрать и изменить</small></span></button></div>', 'createsh');
+    const w = sheet('<div class="create"><h3>Новый скин</h3><p class="muted">Нарисуй свой скин, возьми любой из каталога или попроси ИИ.</p><button class="cbtn aic"><span class="cbi">' + I('sparkle', 30) + '</span><span><b>Создать с ИИ</b><small>Опиши скин словами — ИИ нарисует</small></span></button><button class="cbtn blank"><span class="cbi">' + I('brush', 30) + '</span><span><b>Нарисовать свой</b><small>Начать с простого человечка</small></span></button><button class="cbtn from"><span class="cbi">' + I('layers', 30) + '</span><span><b>Взять скин из каталога</b><small>Выбрать и изменить</small></span></button></div>', 'createsh');
+    $('.aic', w).onclick = () => app.close().then(() => openAI('skins'));
     $('.blank', w).onclick = () => app.close().then(() => MC.editor.open({ canvas: MC.skins.make({ skin: '#e8b892', hair: '#4a2a14', eyes: '#3a6ad0', mouth: 'smile', top: { style: 'tshirt', color: '#7a3fe4' }, pants: '#2c3e66', shoes: '#444' }), name: 'Мой скин' }));
     $('.from', w).onclick = () => app.close().then(() => pickSkin('Какой скин изменить?', id => editSkin(app.byId(id))));
   }
@@ -468,14 +512,104 @@
   }
   app.editSkin = editSkin;
 
+  // ---------- моя сборка: всё в одном паке ----------
+  function buildSet() { return new Set(MC.store.get('build', [])); }
+  function toggleBuild(id) { const b = buildSet(); if (b.has(id)) { b.delete(id); app.toast('Убрано из сборки'); } else { b.add(id); app.toast('Добавлено в сборку (' + b.size + ')', { label: 'Сборка', fn: openBuild }); } MC.store.set('build', [...b]); refreshGrid(); }
+  app.drawBuildIcon = function (c, items) {
+    const x = c.getContext('2d'), W = c.width; x.fillStyle = '#1b1430'; x.fillRect(0, 0, W, W);
+    const tiles = items.slice(0, 4); let loaded = 0;
+    tiles.forEach((it, i) => { const t = MC.canvas(W / 2, W / 2); try { app.drawArt(it, t); } catch (e) { } x.drawImage(t, (i % 2) * W / 2, Math.floor(i / 2) * W / 2); loaded++; });
+    x.fillStyle = 'rgba(20,10,40,.55)'; x.fillRect(0, W * 0.38, W, W * 0.24);
+    x.font = '900 ' + Math.round(W * 0.13) + 'px system-ui,Roboto,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('СБОРКА', W / 2, W / 2);
+  };
+  function openBuild() {
+    let filter = 'all';
+    const el = page('<div class="ptitle-row"><button class="ibtn back" aria-label="Назад">' + I('back', 26) + '</button><h1 class="ptitle sm">Моя сборка</h1></div>' +
+      '<div class="bintro">Выбери моды, шейдеры и читы — MC HUB соберёт из них <b>один пак</b>. В Minecraft включаешь только его, и всё выбранное работает сразу.</div>' +
+      '<div class="schips">' + [['all', 'Всё'], ['mods', 'Моды'], ['shaders', 'Шейдеры'], ['cheats', 'Читы'], ['on', 'В сборке']].map(([k, n]) => '<button class="tchip' + (k === 'all' ? ' on' : '') + '" data-f="' + k + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="blist"></div><div class="bbar"><input class="bname" maxlength="30" placeholder="Название сборки" value="' + E(MC.store.get('buildName', 'Моя сборка')) + '"><button class="btn grad bgo">' + I('cube', 20) + ' СОБРАТЬ (<span class="bn">0</span>)</button></div>', 'buildp', () => refreshGrid());
+    const list = $('.blist', el);
+    const draw = () => {
+      const b = buildSet();
+      const items = app.items().filter(i => i.cat !== 'skins' && MC.packs.real(i) && (filter === 'all' || (filter === 'on' ? b.has(i.id) : i.cat === filter)));
+      list.innerHTML = items.length ? items.map(i => '<div class="brow' + (b.has(i.id) ? ' on' : '') + '" data-id="' + E(i.id) + '"><div class="dthumb"><img data-id="' + E(i.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span></div><div class="bmid"><b>' + E(i.name) + '</b><small>' + MC.catName[i.cat] + (i.community ? ' · от ' + E(i.by || 'игрока') : i.aiMine ? ' · мой' : '') + '</small></div><span class="btog">' + I(b.has(i.id) ? 'check' : 'plus', 26) + '</span></div>').join('') : '<div class="empty">Пока пусто. Нажимай «В сборку» на модах, шейдерах и читах.</div>';
+      app.watchImgs(list); $('.bn', el).textContent = b.size;
+    };
+    $('.back', el).onclick = () => app.close();
+    $('.schips', el).onclick = e => { const b = e.target.closest('.tchip'); if (!b) return; filter = b.dataset.f; $$('.tchip', el).forEach(x => x.classList.toggle('on', x === b)); draw(); };
+    list.onclick = e => { const r = e.target.closest('.brow'); if (!r) return; const bs = buildSet(); if (bs.has(r.dataset.id)) bs.delete(r.dataset.id); else bs.add(r.dataset.id); MC.store.set('build', [...bs]); draw(); };
+    $('.bname', el).oninput = e => MC.store.set('buildName', e.target.value);
+    $('.bgo', el).onclick = () => {
+      const items = [...buildSet()].map(id => app.byId(id)).filter(i => i && MC.packs.real(i));
+      if (!items.length) { app.toast('Сначала выбери хотя бы один мод, шейдер или чит'); return; }
+      const name = ($('.bname', el).value.trim() || 'Моя сборка').slice(0, 30);
+      let r; try { r = MC.addons.buildMany(name, items); } catch (er) { console.error(er); app.toast('Не получилось собрать'); return; }
+      openInMC({ id: 'build', name: name, cat: 'mods', desc: '', feats: [], build: r, buildItems: items });
+    };
+    draw();
+  }
+  app.openBuild = openBuild;
+
+  // ---------- своё фото из игры ----------
+  function pickPhoto(item, done) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return; const url = URL.createObjectURL(f), im = new Image();
+      im.onload = () => { const W = 480, H = 300, c = MC.canvas(W, H), x = c.getContext('2d'), r = Math.max(W / im.width, H / im.height); x.drawImage(im, (W - im.width * r) / 2, (H - im.height * r) / 2, im.width * r, im.height * r); const ph = photos(); ph[item.id] = c.toDataURL('image/jpeg', 0.78); MC.store.set('photos', ph); URL.revokeObjectURL(url); app.toast('Фото добавлено'); done && done(); };
+      im.src = url;
+    };
+    inp.click();
+  }
+
+  // ---------- ИИ-создатель ----------
+  function openAI(cat, prefill, spec) {
+    const ctx = { last: spec || null }, w = { mods: 'мод', shaders: 'шейдер', skins: 'скин', cheats: 'чит' }[cat] || 'мод';
+    const el = page('<div class="ai-top"><button class="ibtn back" aria-label="Назад">' + I('back', 26) + '</button><div class="ai-t"><b>ИИ MC HUB</b><small>создаёт скины, шейдеры, моды и читы</small></div></div><div class="ai-msgs"></div><div class="ai-chips"></div><div class="ai-in"><textarea rows="1" placeholder="Например: ' + w + ': ..."></textarea><button class="ai-send" aria-label="Отправить">' + I('back', 22, 'flip') + '</button></div>', 'aip');
+    const msgs = $('.ai-msgs', el), ta = $('textarea', el), chips = $('.ai-chips', el);
+    const scroll = () => setTimeout(() => { msgs.scrollTop = msgs.scrollHeight; el.scrollTop = el.scrollHeight; }, 30);
+    const bubble = (html, who) => { const d = document.createElement('div'); d.className = 'ai-b ' + who; d.innerHTML = html; msgs.appendChild(d); scroll(); return d; };
+    const IDEAS = { mods: ['Мод: огромный злой зелёный монстр, нападает ночью и роняет алмазы', 'Мод: добрый синий робот-помощник', 'Мод: розовая мебель', 'Мод: лифт из золотых блоков', 'Мод: светящийся фиолетовый блок'], shaders: ['Шейдер: розовая вода и светлячки', 'Шейдер: волны в дождь и туман', 'Шейдер: снег, звёзды и северное сияние', 'Шейдер: осень и золотой закат'], cheats: ['Чит: летать и быстро бегать', 'Чит: искать алмазы и золото', 'Чит: ходить по воде и не умирать', 'Чит: молния и ТНТ-пушка'], skins: ['Скин: ниндзя в красном худи с наушниками', 'Скин: девочка с розовыми волосами в платье', 'Скин: робот с голубыми светящимися глазами', 'Скин: пират с бородой и в шляпе'] };
+    const setChips = list => { chips.innerHTML = list.map(t => '<button class="tchip sm">' + E(t) + '</button>').join(''); };
+    setChips(IDEAS[cat] || IDEAS.mods);
+    chips.onclick = e => { const b = e.target.closest('.tchip'); if (b) send(b.textContent); };
+    const card = sp => {
+      const item = aiItem(sp, { aiMine: true }); if (!item) return;
+      const d = bubble('<div class="ai-card" data-id="' + E(item.id) + '"><div class="ai-img' + (item.cat === 'skins' ? ' skin' : '') + '"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span></div><div class="ai-cb"><b>' + E(item.name) + '</b><small>' + MC.catName[item.cat] + ' · работает в Minecraft</small><div class="row2"><button class="btn grad sm open">Открыть</button><button class="btn ghost sm pub">Для всех</button></div></div></div>', 'bot card');
+      app.watchImgs(d); app.flush && setTimeout(() => app.flush(), 50);
+      $('.open', d).onclick = () => openItem(item.id);
+      $('.pub', d).onclick = () => { const r = MC.net.publish(sp, MC.store.get('nick', '') || 'Игрок'); app.toast(r === 'ok' ? 'Опубликовано! Теперь это видят все игроки MC HUB' : 'Нельзя опубликовать: есть плохие слова'); };
+    };
+    function send(text) {
+      text = String(text || '').trim(); if (!text) return;
+      bubble(E(text), 'me'); ta.value = '';
+      const typing = bubble('<span class="ai-dots"><i></i><i></i><i></i></span>', 'bot');
+      setTimeout(() => {
+        typing.remove(); let r;
+        try { r = MC.ai.reply(text, ctx); } catch (e) { console.error(e); r = { text: 'Ой, я запутался 😅 Попробуй сказать по-другому.' }; }
+        bubble(r.text, 'bot');
+        if (r.ask) setChips(r.ask);
+        if (r.spec) { r.spec.ts = Date.now(); app.saveAI(r.spec); card(r.spec); setChips(['Сделай другим цветом', 'Добавь ещё…', 'Создать новый ' + w]); }
+      }, 500 + Math.random() * 500);
+    }
+    $('.ai-send', el).onclick = () => send(ta.value);
+    ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(ta.value); } };
+    $('.back', el).onclick = () => app.close();
+    bubble(MC.ai.hello, 'bot');
+    if (spec) { bubble('Это «<b>' + E(spec.name) + '</b>». Напиши, что поменять — например, «сделай красным» или «добавь полёт».', 'bot'); card(spec); }
+    if (prefill) { ta.value = (cat === 'mods' ? 'Мод: ' : cat === 'cheats' ? 'Чит: ' : cat === 'shaders' ? 'Шейдер: ' : 'Скин: ') + prefill.slice(0, 120); }
+    setTimeout(() => ta.focus(), 350);
+  }
+  app.openAI = openAI;
+
   // ---------- заставка ----------
   function splash(next) {
     const big = MC.logo(110);
     const s = document.createElement('div'); s.className = 'splash';
-    s.innerHTML = '<canvas class="sbg"></canvas><img class="slogo" src="' + big.url + '" alt="MC HUB"><button class="start">НАЧАТЬ</button><div class="swelcome"><b>ДОБРО ПОЖАЛОВАТЬ!!</b><span>Всё для Minecraft в одном месте</span></div>';
+    s.innerHTML = '<canvas class="sbg"></canvas><img class="slogo" src="' + big.url + '" alt="MC HUB"><div class="sbtns"><button class="start">НАЧАТЬ</button><button class="supd" hidden>' + I('download', 26) + '<span>ОБНОВИТЬ</span><small></small></button></div><div class="swelcome"><b>ДОБРО ПОЖАЛОВАТЬ!!</b><span>Всё для Minecraft в одном месте</span></div>';
     root.appendChild(s);
     try { MC.drawBG($('.sbg', s)); } catch (e) { }
     $('.start', s).onclick = () => { s.classList.add('out'); setTimeout(() => s.remove(), 450); next && next(); };
+    updateInfo().then(v => { if (!v) return; const b = $('.supd', s); if (!b) return; b.hidden = false; $('small', b).textContent = 'версия ' + v; b.onclick = () => doUpdate(v); s.classList.add('hasupd'); });
   }
 
   // ---------- ссылки от друзей ----------
@@ -497,6 +631,16 @@
 
   // ---------- обновления (в Android-приложении) ----------
   function newer(a, b) { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) > (y[i] || 0)) return true; if ((x[i] || 0) < (y[i] || 0)) return false; } return false; }
+  let updP = null;
+  function updateInfo() {
+    if (!updP) updP = fetch(MC.SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => j.version && newer(j.version, MC.VERSION) ? j.version : null).catch(() => null);
+    return updP;
+  }
+  function doUpdate(v) {
+    if (MC.isApp) { openURL(MC.APK); app.toast('Скачивается MC HUB ' + v + ' — открой файл и установи'); }
+    else { try { caches && caches.keys().then(k => k.forEach(n => caches.delete(n))); } catch (e) { } location.replace(location.pathname + '?v=' + v + '&t=' + Date.now()); }
+  }
+  app.doUpdate = doUpdate;
   async function checkUpdate(manual) {
     try {
       const r = await fetch(MC.SITE + 'version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json();
@@ -514,6 +658,7 @@
     MC.dl.on(() => { updateBadges(); refreshBadgesInGrids(); });
     if (!handleLink()) splash();
     window.addEventListener('hashchange', () => { if (location.hash.length > 2) handleLink(); });
-    if (MC.isApp) setTimeout(() => checkUpdate(false), 2500);
+    if (MC.net) { MC.net.on(() => { refreshGrid(); }); setTimeout(() => MC.net.start(), 800); }
+    updateInfo().then(v => { if (v && !$('.splash')) app.toast('Вышло обновление ' + v, { label: 'Обновить', fn: () => doUpdate(v) }); });
   };
 })();

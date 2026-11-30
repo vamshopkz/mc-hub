@@ -534,6 +534,86 @@
     return { bg: sky('#2a1060', '#7a3fe4'), post: (c, W, H, S) => { const p = S.project(3.5, 2.5, 3.5); glow(c, p[0], p[1], W * 0.3, 'rgba(255,230,120,.55)'); particles(c, W, H, 'ch', 40, ['#fff', '#ffe14d'], p[0], p[1] - W * 0.1, W * 0.3, W * 0.01); } };
   };
 
+  SC.cheatLightning = (S) => {
+    island(S, 9, 8, 'grass'); house(S, 5, 1, 1, 3, 3); fig(S, 'gamer', 2, 1, 5, PI / 3, { ra: -2.6 });
+    return { bg: sky('#1a2030', '#3d4a60'), post: (c, W, H, S) => { const a = S.project(6.5, 9, 2.5), b = S.project(6.5, 4, 2.5); c.strokeStyle = '#fff'; c.shadowColor = '#9ecbff'; c.shadowBlur = W * 0.04; c.lineWidth = W * 0.012; c.beginPath(); c.moveTo(a[0], 0); let x = a[0]; for (let y = 0; y < b[1]; y += H * 0.08) { x += (Math.sin(y) * W * 0.04); c.lineTo(x, y); } c.lineTo(b[0], b[1]); c.stroke(); c.shadowBlur = 0; glow(c, b[0], b[1], W * 0.2, 'rgba(200,225,255,.7)'); } };
+  };
+  SC.cheatBlink = (S) => {
+    island(S, 11, 7, 'grass'); tree(S, 9, 1, 2, 4); fig(S, 'gamer', 1.5, 1, 4, PI / 2, {}, 1, { alpha: .4 }); S.groups[S.groups.length - 1].boxes.forEach(b => b.alpha = 0.35); fig(S, 'gamer', 7.5, 1, 4.5, PI / 2);
+    return { bg: DAY(), post: (c, W, H, S) => { const a = S.project(1.5, 2, 4), b = S.project(7.5, 2, 4.5); c.setLineDash([W * 0.02, W * 0.015]); c.strokeStyle = 'rgba(200,120,255,.9)'; c.lineWidth = W * 0.008; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); particles(c, W, H, 'bl', 30, ['#c79bff', '#fff'], b[0], b[1], W * 0.1, W * 0.012); } };
+  };
+  SC.cheatWaterwalk = (S) => {
+    island(S, 10, 8, 'water', { sub: 'sand' }); for (let x = 1; x < 6; x++) S.block(x, 0, 4, 'ice'); fig(S, 'girl', 5.5, 1, 4.5, PI / 2);
+    return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(5.5, 1.1, 4.5); particles(c, W, H, 'ww', 18, ['#e8f6ff', '#bfe6ff'], p[0], p[1], W * 0.08, W * 0.012); } };
+  };
+  SC.cheatLavawalk = (S) => {
+    island(S, 10, 8, 'lava', { sub: 'netherrack', deep: 'netherrack' }); for (let x = 1; x < 6; x++) S.block(x, 0, 4, 'c:#8a3a1a'); fig(S, 'knight', 5.5, 1, 4.5, PI / 2);
+    return { bg: sky('#3a0d06', '#a03a12'), post: (c, W, H, S) => { const p = S.project(5.5, 1.5, 4.5); glow(c, p[0], p[1], W * 0.25, 'rgba(255,120,30,.45)'); particles(c, W, H, 'lw', 25, ['#ffb070', '#ffd21f'], p[0], p[1], W * 0.2, W * 0.01); } };
+  };
+  SC.cheatInvis = (S) => {
+    island(S, 9, 7, 'grass'); tree(S, 7, 1, 1, 4); fig(S, 'zed', 6, 1, 5, -PI / 4); fig(S, 'gamer', 3, 1, 4, PI / 4); S.groups[S.groups.length - 1].boxes.forEach(b => b.alpha = 0.18);
+    return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(6, 3.2, 5); label(c, '?', p[0], p[1], W * 0.1, '#ffd21f', 'center'); } };
+  };
+  SC.cheatStrength = (S) => {
+    island(S, 9, 7, 'grass'); fig(S, 'hero', 3, 1, 4, PI / 4, { ra: -1.6 }); fig(S, 'zed', 6, 1.5, 4.5, -PI / 2, { ra: -2, la: -2 }, 1, R.RZ(0.8));
+    return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(5, 2.5, 4.3); particles(c, W, H, 'st', 26, ['#fff', '#ffd21f', '#ff5a2a'], p[0], p[1], W * 0.08, W * 0.015); label(c, 'БАМ!', p[0], p[1] - W * 0.12, W * 0.07, '#ffd21f', 'center'); } };
+  };
+  SC.cheatHaste = (S) => {
+    room(S, 8, 6, 'stone', 'stone', 3); for (let y = 0; y < 3; y++) for (let x = 2; x < 6; x++) if ((x + y) % 2) S.block(x, y, -1, 'ore_iron');
+    fig(S, 'nubik', 4, 0, 2.5, PI, { ra: -2.4 });
+    return { bg: sky('#16161e', '#22222c'), post: (c, W, H, S) => { const p = S.project(4, 2, 0); particles(c, W, H, 'hs', 40, ['#cfcfcf', '#8a8a8a', '#d8af93'], p[0], p[1], W * 0.15, W * 0.016); label(c, '>>>', W * 0.86, H * 0.12, W * 0.08, '#ffd21f', 'center'); } };
+  };
+  SC.cheatWater = (S) => {
+    island(S, 10, 8, 'sand', { sub: 'sand' }); for (const [x, z] of [[2, 2], [7, 2], [4, 6]]) S.block(x, 1, z, 'coral');
+    fig(S, 'astro', 5, 2.2, 4, PI / 2, { ra: -2.6, rl: 0.5, ll: -0.5 }, 1, R.RZ(-1.2));
+    for (const [x, y, z, col] of [[2.5, 3, 5, '#ff8a2a'], [7.5, 2.5, 6, '#2ad1ff']]) put(S, MOD.fish(col), x, y, z, PI / 2, 1.2);
+    return { bg: sky('#0a4a7a', '#0a2a4a'), post: (c, W, H) => { tint(c, W, H, 'rgba(20,90,160,.3)'); particles(c, W, H, 'wb', 22, ['rgba(255,255,255,.7)'], W * 0.5, H * 0.35, W * 0.3, W * 0.012); } };
+  };
+  SC.cheatNofall = (S) => {
+    island(S, 6, 5, 'grass', { depth: 3 }); fig(S, 'gamer', 3, 7, 3, PI / 4, { ra: -2.9, la: -2.9 });
+    return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(3, 9.2, 3); c.fillStyle = '#ff4fa8'; c.beginPath(); c.ellipse(p[0], p[1], W * 0.12, W * 0.05, 0, Math.PI, 0); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; const q = S.project(3, 8.4, 3); c.beginPath(); c.moveTo(p[0] - W * 0.11, p[1]); c.lineTo(q[0], q[1]); c.moveTo(p[0] + W * 0.11, p[1]); c.lineTo(q[0], q[1]); c.stroke(); } };
+  };
+  SC.cheatKeepinv = (S) => {
+    island(S, 8, 7, 'grass'); put(S, MOD.chest(true), 3.5, 1, 3.5, PI / 4, 1.3); fig(S, 'nubik', 6, 1, 5, PI / 4);
+    for (const [x, y, z, m] of [[3, 3, 3, 'ore_diamond'], [4.2, 3.4, 3.6, 'gold_block'], [2.8, 3.8, 4.2, 'emerald_block']]) S.box(x, y, z, .45, .45, .45, m);
+    return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(3.5, 3, 3.5); glow(c, p[0], p[1], W * 0.2, 'rgba(255,230,120,.5)'); } };
+  };
+  SC.cheatBridge = (S) => {
+    for (let x = 0; x < 3; x++) for (let z = 0; z < 5; z++) S.block(x, 0, z, 'grass'); for (let x = 9; x < 12; x++) for (let z = 0; z < 5; z++) S.block(x, 0, z, 'grass');
+    for (let x = 3; x < 7; x++) S.block(x, 0, 2, 'cobble'); fig(S, 'farmer', 6.5, 1, 2.5, PI / 2, { rl: 0.4, ll: -0.4 });
+    return { bg: sky('#6fb4ff', '#cfe8ff'), post: (c, W, H) => clouds(c, W, H, 'br') };
+  };
+  SC.cheatItemrain = (S) => {
+    island(S, 9, 8, 'grass'); fig(S, 'girl', 4, 1, 4, PI / 4, { ra: -2.8, la: -2.8 });
+    const r = MC.rng('ir'), ms = ['ore_diamond', 'gold_block', 'emerald_block', 'diamond_block']; for (let i = 0; i < 14; i++) S.box(1 + r() * 7, 2.5 + r() * 5, 1 + r() * 6, .4, .4, .4, ms[i % 4]);
+    return { bg: DAY() };
+  };
+  SC.cheatAutosmelt = (S) => {
+    room(S, 7, 6, 'stone', 'stone', 3); S.block(2, 0, -1, 'ore_iron'); S.block(4, 1, -1, 'ore_gold'); fig(S, 'nubik', 3.5, 0, 2.5, PI, { ra: -2.2 });
+    for (const [x, m] of [[2.2, 'iron_block'], [3.2, 'gold_block'], [4.2, 'iron_block']]) S.box(x, 0.3, 1, .4, .25, .25, m);
+    return { bg: sky('#16161e', '#22222c'), post: (c, W, H, S) => { const p = S.project(3.2, 0.6, 1.1); glow(c, p[0], p[1], W * 0.15, 'rgba(255,150,50,.5)'); particles(c, W, H, 'as', 20, ['#ffb070', '#ffd21f'], p[0], p[1], W * 0.08, W * 0.01); } };
+  };
+  SC.cheatTnt = (S) => {
+    island(S, 12, 7, 'grass'); fig(S, 'pro', 2, 1, 3.5, PI / 2, { ra: -1.6 }); S.block(9, 1, 3, 'stone'); S.block(9, 2, 3, 'stone');
+    for (const [x, y] of [[4.5, 2.6], [6.2, 3]]) S.box(x, y, 3.3, .5, .5, .5, 'tnt');
+    return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(9.2, 2.2, 3.4); glow(c, p[0], p[1], W * 0.22, 'rgba(255,200,80,.8)'); particles(c, W, H, 'tn', 50, ['#ffd21f', '#ff6a1f', '#fff'], p[0], p[1], W * 0.14, W * 0.018); } };
+  };
+
+  SC.aiMob = (S, art) => {
+    const m = art.mob || {}; island(S, 9, 8, m.under ? 'stone' : 'grass', m.under ? { sub: 'stone' } : {}); tree(S, 1, 1, 1, 4, m.night || m.hostile ? 'leaves_dark' : 'leaves');
+    const sc = Math.min(2.2, m.scale || 1);
+    if (m.base === 'humanoid' || !m.base) S.model(SK.figure(SK.make(m.skin || {}), m.hostile ? { ra: -PI / 2, la: -PI / 2 } : {}), R.mul(R.T(4.5, 1, 4.5), R.RY(PI / 4), R.S(sc / 16)));
+    else { const M = MOD, col = m.color; const list = { dog: () => M.dog(col || '#b07a3e'), cat: () => M.cat(col || '#f0a040'), dragon: () => M.dragon(col || '#7a3fe4', 0.5), trex: () => M.trex(), longneck: () => M.longneck(), chicken: () => M.chicken(), car: () => M.car(col || '#d62828') }[m.base]; put(S, list ? list() : M.robot(), 4.5, m.fly ? 3 : 1, 4.5, PI / 3, sc * (m.base === 'chicken' ? 2 : 1)); }
+    fig(S, 'nubik', 7.5, 1, 6.5, PI / 4, m.hostile ? { ra: -2.6, la: -2.6 } : {}, 0.8);
+    return { bg: m.hostile || m.night ? NIGHT : DAY(), post: (c, W, H) => { if (m.hostile || m.night) { tint(c, W, H, 'rgba(10,8,35,.35)'); vignette(c, W, H, 0.5); } } };
+  };
+  SC.aiBlock = (S, art) => {
+    const m = art.mob || {}; island(S, 8, 7, 'grass'); const col = m.color || '#7a3fe4';
+    for (const [x, y, z] of [[2, 1, 2], [3, 1, 2], [2, 2, 2], [4, 1, 4], [5, 1, 4], [5, 2, 4], [5, 3, 4]]) S.block(x, y, z, (m.light ? 'n:' : 'c:') + col);
+    fig(S, 'gamer', 6, 1, 2, PI / 4, { ra: -1.4 });
+    return { bg: m.light ? NIGHT : DAY(), post: (c, W, H, S) => { if (m.light) { tint(c, W, H, 'rgba(10,8,35,.25)'); for (const [x, y, z] of [[2.5, 1.5, 2.5], [5.5, 2.5, 4.5]]) { const p = S.project(x, y, z); glow(c, p[0], p[1], W * 0.2, MC.toHex(...MC.hex(col)) + '88'); } } } };
+  };
+
   // нарисовать картинку предмета
   A.draw = function (canvas, art, seed) {
     const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;

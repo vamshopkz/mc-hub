@@ -185,6 +185,7 @@
       this.a = new Float32Array(n); this.b = new Float32Array(n);
       this.off = MC.canvas(this.gw, this.gh); this.octx = this.off.getContext('2d'); this.img = this.octx.createImageData(this.gw, this.gh);
       this.r = MC.rng('water-' + p); this.next = 0;
+      if (p && p.color) { const c = MC.hex(p.color), mx = Math.max(c[0], c[1], c[2], 1); this.ctint = c.map(v => 0.35 + v / mx * 0.85); }
       this.bottom = new Uint8ClampedArray(n * 4); this.makeBottom(); this.work = new Uint8ClampedArray(n * 4);
       this.fish = p === 'reef' ? [0, 1, 2, 3, 4].map(i => ({ x: this.r() * this.gw, y: 10 + this.r() * (this.gh - 20), s: 6 + this.r() * 8, sp: 8 + this.r() * 10, col: [[255, 140, 40], [40, 210, 255], [255, 220, 40], [255, 80, 170], [120, 255, 120]][i] })) : [];
     }
@@ -192,7 +193,7 @@
       const gw = this.gw, gh = this.gh, B = this.bottom, r = MC.rng('bot' + this.p), n = MC.noise('bot' + this.p);
       for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
         const i = (y * gw + x) * 4; let col;
-        if (this.p === 'reef') {
+        if (this.p === 'reef' || this.p === 'tropic') {
           const v = MC.fbm(n, x / 14, y / 14, 3), k = (r() - 0.5) * 14;
           col = [222 + k - v * 40, 205 + k - v * 40, 150 + k - v * 30];
           const c2 = n(x / 9 + 40, y / 9);
@@ -235,7 +236,7 @@
           const i = (yy * gw + xx) * 4, shade = k > f.s - 3 ? 0.7 : 1; src[i] = f.col[0] * shade; src[i + 1] = f.col[1] * shade; src[i + 2] = f.col[2] * shade;
         }
       }
-      const reef = this.p === 'reef';
+      const reef = this.p === 'reef' || this.p === 'tropic';
       for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
         const i = y * gw + x, dx = a[i - 1] - a[i + 1], dy = a[i - gw] - a[i + gw];
         let sx = Math.round(x + dx * 0.04), sy = Math.round(y + dy * 0.04);
@@ -243,7 +244,7 @@
         const s = (sy * gw + sx) * 4, o = i * 4;
         const lap = (a[i - 1] + a[i + 1] + a[i - gw] + a[i + gw] - 4 * a[i]);
         const light = (dx + dy) * 0.25, caust = Math.max(0, -lap) * 0.07;
-        const tint = reef ? [0.78, 0.95, 1.05] : [0.8, 0.98, 1.08];
+        const tint = this.ctint || (this.p === 'tropic' ? [0.55, 1.08, 1.0] : this.p === 'pink' ? [1.12, 0.72, 0.95] : reef ? [0.78, 0.95, 1.05] : [0.8, 0.98, 1.08]);
         d[o] = src[s] * tint[0] + light + caust; d[o + 1] = src[s + 1] * tint[1] + light + caust; d[o + 2] = src[s + 2] * tint[2] + light * 1.1 + caust;
         if (light > 18) { d[o] += 40; d[o + 1] += 40; d[o + 2] += 40; }
         d[o + 3] = 255;
@@ -356,9 +357,10 @@
   class Wind extends Base {
     constructor(cv, p) {
       super(cv, p);
-      this.w = typeof p === 'number' ? p : 0.45; this.bs = this.H / 9; this.gy = this.H - this.bs * 1.4; this.r = MC.rng('wind');
+      this.w = typeof p === 'number' ? p : (p && p.w) || 0.45; this.kind = (p && p.leaf) || null; this.bs = this.H / 9; this.gy = this.H - this.bs * 1.4; this.r = MC.rng('wind');
       const bs = this.bs, cols = Math.ceil(this.W / bs);
-      this.trees = [[0.16, 5, 'leaves'], [0.5, 6, 'leaves'], [0.83, 4, 'leaves_autumn']].map(([fx, h, lf], k) => ({ x: Math.round(fx * cols) * bs, h, leaf: lf, ph: k * 1.7, cells: [] }));
+      const LF = this.kind === 'petal' ? 'leaves_cherry' : this.kind === 'autumn' ? 'leaves_autumn' : null;
+      this.trees = [[0.16, 5, LF || 'leaves'], [0.5, 6, LF || 'leaves'], [0.83, 4, LF || 'leaves_autumn']].map(([fx, h, lf], k) => ({ x: Math.round(fx * cols) * bs, h, leaf: lf, ph: k * 1.7, cells: [] }));
       for (const t of this.trees) { for (let dy = -1; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) { if (Math.abs(dx) === 2 && Math.abs(dy) === 1) continue; t.cells.push([dx, dy]); } t.cells.push([-1, 2], [0, 2], [1, 2]); }
       this.leaves = []; this.drops = [];
     }
@@ -366,7 +368,7 @@
     gust() { const w = this.w; return w * (0.78 + 0.22 * Math.sin(this.t * 0.9) + 0.12 * Math.sin(this.t * 2.6 + 1)); }
     step(dt) {
       const g = this.gust(), bs = this.bs;
-      if (this.w > 0.15 && this.r() < dt * (2 + this.w * 26)) { const t = this.trees[Math.floor(this.r() * 3)]; this.leaves.push({ x: t.x + (this.r() * 4 - 2) * bs, y: this.gy - (t.h + 0.5 + this.r() * 2) * bs, a: this.r() * 6, col: t.leaf === 'leaves_autumn' ? '#d9772a' : '#4f9a35' }); }
+      if (this.w > 0.15 && this.r() < dt * (2 + this.w * 26)) { const t = this.trees[Math.floor(this.r() * 3)]; this.leaves.push({ x: t.x + (this.r() * 4 - 2) * bs, y: this.gy - (t.h + 0.5 + this.r() * 2) * bs, a: this.r() * 6, col: t.leaf === 'leaves_cherry' ? (this.r() < 0.5 ? '#ffb3d1' : '#ff8fbf') : t.leaf === 'leaves_autumn' ? (this.r() < 0.5 ? '#d9772a' : '#f2a23b') : '#4f9a35' }); }
       for (const l of this.leaves) { l.x += (bs * 0.4 + g * bs * 5) * dt; l.y += (bs * 0.5 + Math.sin(this.t * 4 + l.a) * bs * 0.6) * dt; l.a += dt * (3 + g * 6); }
       this.leaves = this.leaves.filter(l => l.x < this.W + 20 && l.y < this.gy + 10);
       if (this.w > 0.72) { for (let i = 0; i < 6; i++) this.drops.push({ x: this.r() * (this.W + 200) - 200, y: -10, v: this.H * (1.6 + this.r()) }); }
@@ -457,14 +459,14 @@
     }
     step(dt) { if (!this.shoot && this.r() < dt * 0.25) this.shoot = { x: this.r() * this.W * 0.7, y: this.r() * this.H * 0.3, l: 0 }; if (this.shoot) { this.shoot.l += dt; if (this.shoot.l > 0.9) this.shoot = null; } }
     draw() {
-      const c = this.ctx, W = this.W, H = this.H, t = this.t, bs = this.bs, horizon = H * 0.66, sunset = this.p === 'sunset';
+      const c = this.ctx, W = this.W, H = this.H, t = this.t, bs = this.bs, horizon = H * 0.66, M = this.p, sunset = M === 'sunset' || M === 'mist', night = !sunset, aur = M === 'aurora' || M === 'stars';
       const g = c.createLinearGradient(0, 0, 0, horizon);
-      if (sunset) { g.addColorStop(0, '#3a2a8a'); g.addColorStop(0.45, '#ff5a7a'); g.addColorStop(1, '#ffb347'); } else { g.addColorStop(0, '#020615'); g.addColorStop(1, '#0d1f45'); }
+      if (M === 'mist') { g.addColorStop(0, '#9fc2e8'); g.addColorStop(1, '#f4e6d0'); } else if (sunset) { g.addColorStop(0, '#3a2a8a'); g.addColorStop(0.45, '#ff5a7a'); g.addColorStop(1, '#ffb347'); } else if (M === 'neon') { g.addColorStop(0, '#12002a'); g.addColorStop(1, '#4a0f7a'); } else { g.addColorStop(0, '#020615'); g.addColorStop(1, '#0d1f45'); }
       c.fillStyle = g; c.fillRect(0, 0, W, horizon + 1);
-      if (!sunset) {
+      if (night) {
         for (const s of this.stars) { c.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.65 * Math.abs(Math.sin(t * 1.5 + s[2]))) + ')'; c.fillRect(s[0], s[1], s[3] * 2, s[3] * 2); }
         c.globalCompositeOperation = 'lighter';
-        for (let b = 0; b < 3; b++) for (let x = 0; x < W; x += 4) {
+        if (aur) for (let b = 0; b < 3; b++) for (let x = 0; x < W; x += 4) {
           const y0 = H * (0.12 + 0.07 * b) + Math.sin(x * 0.012 + t * 0.6 + b * 2) * H * 0.06 + Math.sin(x * 0.031 - t * 0.9) * H * 0.02;
           const h = H * (0.16 + 0.07 * Math.sin(x * 0.02 + t * 0.8 + b));
           const gg = c.createLinearGradient(0, y0, 0, y0 + h); const col = b === 1 ? '160,90,255' : '60,255,170';
@@ -492,6 +494,13 @@
         c.globalAlpha = 0.55 - k * 0.3; c.drawImage(this.cv, 0, Math.max(0, sy), W, 3, off, y, W, 3);
       }
       c.globalAlpha = 1;
+      if (M === 'fireflies' || M === 'neon') {
+        c.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 26; i++) { const fx = (i * 97.3 % W + Math.sin(t * 0.7 + i) * W * 0.05 + W) % W, fy = horizon - H * 0.03 - (i * 37 % 100) / 100 * H * 0.25 + Math.sin(t * 1.3 + i * 2) * H * 0.02, a = 0.5 + 0.5 * Math.sin(t * 3 + i); MC.art.glow(c, fx, fy, W * 0.025, M === 'neon' ? 'rgba(190,90,255,' + a + ')' : 'rgba(210,255,90,' + a + ')'); }
+        c.globalCompositeOperation = 'source-over';
+        if (M === 'neon') { c.fillStyle = 'rgba(120,30,200,.18)'; c.fillRect(0, 0, W, H); }
+      }
+      if (M === 'mist') for (let i = 0; i < 4; i++) { const y = horizon - H * (0.05 + i * 0.07), x = ((t * (8 + i * 4)) % W); const g2 = c.createLinearGradient(0, y - H * 0.12, 0, y + H * 0.12); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(0.5, 'rgba(255,255,255,.45)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g2; c.fillRect(x - W, y - H * 0.12, W * 2.2, H * 0.24); }
       c.fillStyle = sunset ? 'rgba(40,10,60,.35)' : 'rgba(0,10,30,.45)'; c.fillRect(0, horizon, W, H - horizon);
     }
     warm() { this.t = 2.3; }
@@ -549,7 +558,8 @@
     constructor(cv, p) {
       super(cv, p); this.bs = this.W / 12; this.r = MC.rng('torch');
       const bs = this.bs; this.gy = this.H - bs * 1.2;
-      this.torches = [[bs * 2.5, this.gy - bs * 2.2], [bs * 8.5, this.gy - bs * 1.6]];
+      this.torches = p === 'spores' ? [] : [[bs * 2.5, this.gy - bs * 2.2], [bs * 8.5, this.gy - bs * 1.6]];
+      this.spores = p === 'spores' ? Array.from({ length: 22 }, (_, i) => ({ x: this.r() * this.W, y: this.r() * this.gy, ph: this.r() * 6 })) : [];
       this.dark = MC.canvas(this.W, this.H); this.dctx = this.dark.getContext('2d');
       this.ores = []; const ot = ['ore_diamond', 'ore_gold', 'ore_iron', 'ore_redstone', 'ore_emerald', 'ore_coal'];
       for (let i = 0; i < 9; i++) this.ores.push([Math.floor(this.r() * 12), Math.floor(this.r() * (this.gy / bs)), ot[i % ot.length]]);
@@ -568,13 +578,16 @@
       const d = this.dctx; d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = 'rgba(2,2,10,.94)'; d.fillRect(0, 0, W, H);
       d.globalCompositeOperation = 'destination-out';
       this.torches.forEach(([x, y], i) => { const rr = bs * 3.4 * (1 + 0.06 * Math.sin(t * 13 + i * 2) + 0.04 * Math.sin(t * 29 + i)); const g = d.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.75)'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.fillRect(x - rr, y - rr, rr * 2, rr * 2); });
+      const SP = this.spores.map((q, i) => [(q.x + Math.sin(t * 0.4 + q.ph) * bs) % W, (q.y + Math.cos(t * 0.3 + q.ph) * bs * 0.6), i]);
+      SP.forEach(([x, y]) => { const rr = bs * 1.3; const g = d.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(0,0,0,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = g; d.fillRect(x - rr, y - rr, rr * 2, rr * 2); });
       c.drawImage(this.dark, 0, 0);
       c.globalCompositeOperation = 'lighter';
+      SP.forEach(([x, y, i]) => MC.art.glow(c, x, y, bs * 0.5, 'rgba(90,255,220,' + (0.55 + 0.4 * Math.sin(t * 2 + i)) + ')'));
       this.torches.forEach(([x, y], i) => { const rr = bs * 2.6 * (1 + 0.05 * Math.sin(t * 11 + i)); const g = c.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(255,150,50,.32)'); g.addColorStop(1, 'rgba(255,120,30,0)'); c.fillStyle = g; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); });
       c.globalCompositeOperation = 'source-over';
       for (const [ox, oy, o] of this.ores) { const cx = (ox + 0.5) * bs, cy = (oy + 0.5) * bs; const near = this.torches.some(([x, y]) => Math.hypot(x - cx, y - cy) < bs * 3); if (near && Math.sin(t * 5 + ox * 3 + oy) > 0.7) { c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(cx - 2, cy - 2, 4, 4); c.fillRect(cx - 6, cy - 0.5, 12, 1); c.fillRect(cx - 0.5, cy - 6, 1, 12); } }
       this.torches.forEach(([x, y], i) => { const s = bs / 8; c.fillStyle = '#6b4a2a'; c.fillRect(x - s, y, s * 2, s * 6); const f = Math.sin(t * 17 + i) * s * 0.5; c.fillStyle = '#ff9a1f'; c.fillRect(x - s * 1.4, y - s * 2.6 + f * 0.3, s * 2.8, s * 2.6); c.fillStyle = '#ffe14d'; c.fillRect(x - s * 0.7, y - s * 2 + f * 0.5, s * 1.4, s * 1.6); });
-      this.hint('Нажми, чтобы поставить факел');
+      this.hint(this.p === 'spores' ? 'Светящиеся споры в пещере' : 'Нажми, чтобы поставить факел');
     }
     warm() { this.t = 1.1; }
   }
@@ -618,14 +631,62 @@
     warm() { for (let i = 0; i < this.h.length; i++) this.h[i] = 2 + this.r() * 3; for (let i = 0; i < 60; i++) this.step(1 / 30); }
   }
 
-  const KIND = { sand: Sand, water: Water, squish: Squish, wind: Wind, hd: HD, sky: Sky, rain: Rain, torch: Torch, snow: Snow };
+
+  // ================= ЛОДКА НА ВОЛНАХ В ДОЖДЬ =================
+  class Boat extends Base {
+    constructor(cv, p) {
+      super(cv, p); this.r = MC.rng('boat'); this.drops = []; for (let i = 0; i < 200; i++) this.drops.push(this.nd(true));
+      this.rings = []; this.spray = []; this.flash = 0; this.next = 4; this.skin = MC.art.skin('kompot');
+    }
+    nd(any) { return { x: this.r() * (this.W + 80) - 40, y: any ? this.r() * this.H : -20 - this.r() * 40, v: this.H * (1.3 + this.r() * 0.5) }; }
+    wy(x) { const H = this.H, t = this.t; return H * 0.56 + Math.sin(x * 0.016 + t * 1.5) * H * 0.04 + Math.sin(x * 0.043 - t * 2.2) * H * 0.018 + Math.sin(x * 0.11 + t * 3.3) * H * 0.007; }
+    touch(x, y, first) { if (first) this.flash = 1; }
+    set(k) { if (k === 'bolt') this.flash = 1; }
+    step(dt) {
+      for (const d of this.drops) { d.y += d.v * dt; d.x -= d.v * dt * 0.15; if (d.y > this.wy(d.x)) { if (this.r() < 0.4) this.rings.push({ x: d.x, y: this.wy(d.x), r: 1, l: 1 }); Object.assign(d, this.nd()); } }
+      for (const r of this.rings) { r.r += dt * this.W * 0.05; r.l -= dt * 1.6; } this.rings = this.rings.filter(r => r.l > 0);
+      const bx = this.W * 0.5, by = this.wy(bx), sl = this.wy(bx + 4) - this.wy(bx - 4);
+      if (Math.abs(sl) > 1.2 && this.r() < 0.5) for (let i = 0; i < 3; i++) this.spray.push({ x: bx + (this.r() - 0.5) * this.W * 0.12, y: by, vx: (this.r() - 0.5) * 60, vy: -40 - this.r() * 60, l: 0.6 });
+      for (const s of this.spray) { s.vy += 260 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.l -= dt; } this.spray = this.spray.filter(s => s.l > 0);
+      this.next -= dt; if (this.next < 0) { this.flash = 1; this.next = 5 + this.r() * 5; }
+      this.flash = Math.max(0, this.flash - dt * 2.5);
+    }
+    draw() {
+      const c = this.ctx, W = this.W, H = this.H, t = this.t;
+      c.imageSmoothingEnabled = false;
+      const g = c.createLinearGradient(0, 0, 0, H * 0.6); g.addColorStop(0, '#141b2a'); g.addColorStop(1, '#3d4a60'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      const u = W / 60; c.fillStyle = 'rgba(30,36,50,.95)';
+      for (let i = 0; i < 6; i++) { const x = ((i * W * 0.22 + t * 12) % (W + 16 * u)) - 8 * u; c.fillRect(x, H * 0.05 + (i % 3) * u * 3, u * 14, u * 3); }
+      c.fillStyle = '#1d2533'; c.fillRect(W * 0.05, H * 0.5, W * 0.18, H * 0.06); c.fillRect(W * 0.09, H * 0.46, W * 0.08, H * 0.05); c.fillRect(W * 0.78, H * 0.49, W * 0.2, H * 0.07);
+      c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 4) c.lineTo(x, this.wy(x)); c.lineTo(W, H); c.closePath();
+      const sg = c.createLinearGradient(0, H * 0.5, 0, H); sg.addColorStop(0, '#2d6a9a'); sg.addColorStop(1, '#0b2138'); c.fillStyle = sg; c.fill();
+      c.strokeStyle = 'rgba(210,235,255,.55)'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= W; x += 4) { const y = this.wy(x), y2 = this.wy(x + 4); if (y2 < y - 0.4) { c.moveTo(x, y); c.lineTo(x + 4, y2); } } c.stroke();
+      for (let k = 1; k < 5; k++) { c.strokeStyle = 'rgba(160,210,255,' + (0.18 - k * 0.03) + ')'; c.beginPath(); for (let x = 0; x <= W; x += 8) { const y = this.wy(x * 0.9 + k * 40) + k * H * 0.07; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+      c.strokeStyle = 'rgba(220,240,255,.6)'; c.lineWidth = 1.2; for (const r of this.rings) { c.globalAlpha = r.l; c.beginPath(); c.ellipse(r.x, r.y + 2, r.r, r.r * 0.28, 0, 0, PI * 2); c.stroke(); } c.globalAlpha = 1;
+      const bx = W * 0.5, by = this.wy(bx), ang = Math.atan2(this.wy(bx + 10) - this.wy(bx - 10), 20), s = W / 64;
+      c.save(); c.translate(bx, by - s * 1.5); c.rotate(ang);
+      const R = MC.skins.rect, sk = this.skin;
+      const [hx, hy] = R('head', 'front'); c.drawImage(sk, hx, hy, 8, 8, -s * 4, -s * 16, s * 8, s * 8); const [tx, ty] = R('hat', 'front'); c.drawImage(sk, tx, ty, 8, 8, -s * 4.5, -s * 16.5, s * 9, s * 9);
+      const [bx2, by2] = R('body', 'front'); c.drawImage(sk, bx2, by2, 8, 12, -s * 4, -s * 8, s * 8, s * 8);
+      c.fillStyle = '#7a5230'; c.fillRect(-s * 12, -s * 2, s * 24, s * 2.5); c.fillStyle = '#5e3e22'; c.fillRect(-s * 10, s * 0.5, s * 20, s * 2); c.fillStyle = '#8f6238'; c.fillRect(-s * 13, -s * 3, s * 3, s * 2); c.fillRect(s * 10, -s * 3, s * 3, s * 2);
+      c.fillStyle = '#6b4a2a'; c.fillRect(s * 2, -s * 6, s * 1, s * 10); c.fillRect(s * 2, s * 3, s * 6, s * 1.2);
+      c.restore();
+      c.fillStyle = 'rgba(225,240,255,.85)'; for (const p of this.spray) c.fillRect(p.x, p.y, 3, 3);
+      c.strokeStyle = 'rgba(190,210,240,.5)'; c.lineWidth = 1.3; c.beginPath(); for (const d of this.drops) { c.moveTo(d.x, d.y); c.lineTo(d.x + 4, d.y - 16); } c.stroke();
+      if (this.flash) { c.fillStyle = 'rgba(230,240,255,' + this.flash * 0.5 + ')'; c.fillRect(0, 0, W, H); }
+      this.hint('Волны в дождь — как в жизни!');
+    }
+    warm() { for (let i = 0; i < 40; i++) { this.t += 1 / 30; this.step(1 / 30); } }
+  }
+
+  const KIND = { boat: Boat, sand: Sand, water: Water, squish: Squish, wind: Wind, hd: HD, sky: Sky, rain: Rain, torch: Torch, snow: Snow };
   D.create = (cv, spec) => new (KIND[spec.t] || Sand)(cv, spec.p);
   D.thumb = function (cv, spec) { const d = D.create(cv, spec); d.warm(); d.t = Math.max(d.t, 5); d.draw(); };
   D.controls = function (spec) {
     if (spec.t === 'sand') return { tools: [['sand', 'Песок', '#dccf94'], ['water', 'Вода', '#3a7bff'], ['lava', 'Лава', '#ff7a1f'], ['stone', 'Камень', '#8a8a8a'], ['erase', 'Ластик', '#f0f0f0']], reset: true, def: spec.p === 'lava' ? 'water' : 'sand' };
-    if (spec.t === 'wind') return { slider: { key: 'wind', label: 'Сила ветра', v: typeof spec.p === 'number' ? spec.p : 0.45, marks: ['Штиль', 'Ветер', 'Буря'] } };
+    if (spec.t === 'wind') return { slider: { key: 'wind', label: 'Сила ветра', v: typeof spec.p === 'number' ? spec.p : (spec.p && spec.p.w) || 0.45, marks: ['Штиль', 'Ветер', 'Буря'] } };
     if (spec.t === 'squish') return { buttons: [['jump', 'Прыгнуть']] };
-    if (spec.t === 'rain') return { buttons: [['bolt', 'Молния']] };
+    if (spec.t === 'rain' || spec.t === 'boat') return { buttons: [['bolt', 'Молния']] };
     if (spec.t === 'torch') return { buttons: [['clear', 'Убрать факелы']] };
     return {};
   };

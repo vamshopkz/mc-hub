@@ -132,6 +132,10 @@
     if (s.belt) for (const f of SIDES) { const [, , w] = SK.rect('body', f); for (let x = 0; x < w; x++) P.pf('body', f, x, 11, s.belt, 3); }
     if (top.cape) for (let x = 0; x < 8; x++) for (let y = 0; y < 12; y++) P.pf('jacket', 'back', x, y, top.cape, 4);
     if (s.gloves) for (const p of ['rarm', 'larm']) P.band(p, 9, 11, s.gloves, 4);
+    if (top.sleeveColor) for (const p of ['rarm', 'larm']) { P.band(p, 0, sleeve >= 12 ? 11 : Math.max(0, sleeve - 1), top.sleeveColor, 5); P.face(p, 'top', top.sleeveColor, 5); if (sleeve === 11) P.band(p, 10, 10, tc, 4); }
+    if (top.zip) for (let y = 0; y < 12; y += 2) { P.pf('body', 'front', 3, y, top.zip); P.pf('body', 'front', 4, y + 1, top.zip); }
+    if (s.strap) for (let y = 0; y < 12; y++) { const x = Math.round(y * 7 / 11); P.pf('body', 'front', x, y, s.strap); if (x + 1 < 8) P.pf('body', 'front', x + 1, y, s.strap); P.pf('body', 'back', 7 - x, y, s.strap); }
+    if (s.necklace) { for (const [x, y] of [[1, 0], [2, 1], [3, 2], [4, 2], [5, 1], [6, 0]]) P.pf('body', 'front', x, y, s.necklace); if (s.pendant) { P.pf('body', 'front', 3, 3, s.pendant); P.pf('body', 'front', 4, 3, s.pendant); P.pf('body', 'front', 3, 4, MC.shade(s.pendant, 0.3)); P.pf('body', 'front', 4, 4, MC.shade(s.pendant, 0.3)); } }
 
     // голова: волосы
     const hd = MC.shade(hair, -0.15);
@@ -173,6 +177,11 @@
     else if (s.mouth === 'teeth') { for (let x = 2; x < 6; x++) P.pf('head', 'front', x, 6, x % 2 ? '#f0f0f0' : '#202020'); }
     else if (s.mouth !== 'none') { P.pf('head', 'front', 3, 6, mc); P.pf('head', 'front', 4, 6, mc); }
     if (s.blush) { P.pf('head', 'front', 1, 5, s.blush); P.pf('head', 'front', 6, 5, s.blush); }
+    if (s.face === 'derp') {
+      for (const [x, y, c] of [[1, 3, '#ffffff'], [2, 3, '#ffffff'], [1, 4, '#ffffff'], [2, 4, '#111111'], [5, 4, '#ffffff'], [6, 4, '#ffffff'], [5, 5, '#ffffff'], [6, 5, '#111111']]) P.pf('head', 'front', x, y, c);
+      for (let x = 2; x < 6; x++) { P.pf('head', 'front', x, 6, '#5a1010'); P.pf('head', 'front', x, 7, x === 3 || x === 4 ? '#e8607a' : '#7a1a1a'); }
+    }
+    if (ex.has('visorband')) { const vc = s.visorband || '#3fd0ef'; for (let x = 0; x < 8; x++) { P.pf('hat', 'front', x, 3, vc); P.pf('hat', 'front', x, 4, MC.shade(vc, -0.15)); } for (let x = 0; x < 4; x++) { P.pf('hat', 'left', x, 3, vc); P.pf('hat', 'right', 7 - x, 3, vc); } }
     // аксессуары
     if (ex.has('beard')) { for (let x = 1; x < 7; x++) for (let y = 6; y < 8; y++) P.pf('head', 'front', x, y, hair, 6); P.pf('head', 'front', 3, 6, MC.shade(hair, -0.3)); P.pf('head', 'front', 4, 6, MC.shade(hair, -0.3)); for (const f of ['left', 'right']) for (let y = 4; y < 8; y++) P.pf('head', f, f === 'right' ? 7 : 0, y, hair, 5); }
     if (ex.has('glasses')) { for (let x = 0; x < 8; x++) P.pf('hat', 'front', x, 4, '#1e1e1e'); for (const x of [1, 2, 5, 6]) P.pf('hat', 'front', x, 4, [170, 210, 255], 0); for (const x of [1, 2, 5, 6]) P.set(SK.rect('hat', 'front')[0] + x, SK.rect('hat', 'front')[1] + 4, [190, 225, 255], 140); for (let x = 0; x < 3; x++) { P.pf('hat', 'left', x, 4, '#1e1e1e'); P.pf('hat', 'right', 7 - x, 4, '#1e1e1e'); } }
