@@ -49,6 +49,7 @@
     if (!spec && /зомби/.test(t)) { spec = JSON.parse(JSON.stringify(ZOMBIE)); title = 'Зомби'; }
     if (!spec) spec = base ? JSON.parse(JSON.stringify(base)) : { skin: '#e8b892', hair: '#4a2a14', hairStyle: 'short', eyes: '#3a6ad0', mouth: 'smile', top: { style: 'tshirt', color: '#7a3fe4' }, pants: '#2c3e66', shoes: '#444444', extras: [] };
     spec.top = spec.top || {}; spec.extras = spec.extras || [];
+    const snap = JSON.stringify(spec);
     const top = [[/худи|толстовк|кофт/, 'hoodie'], [/футболк/, 'tshirt'], [/куртк|пиджак|жилет/, 'jacket'], [/костюм|смокинг/, 'suit'], [/брон|доспех/, 'armor'], [/плать/, 'dress'], [/мантия|халат|роба/, 'robe'], [/майк/, 'tank'], [/кигуруми|пижам/, 'kigu'], [/рубаш|свитер|лонгслив/, 'long']];
     for (const [re, st] of top) if (re.test(t)) { spec.top.style = st; break; }
     const TOPN = /худи|толстовк|кофт|футболк|куртк|пиджак|костюм|брон|доспех|плать|мантия|халат|майк|рубаш|свитер|одежд|кигуруми/;
@@ -70,6 +71,7 @@
     if (ca) { spec.cap = spec.beanie = spec.mask = spec.headphones = spec.bandana = spec.scarf = spec.backpack = spec.hood = ca; spec.tie = ca; }
     if (/плащ/.test(t)) spec.top.cape = ca || '#d62828';
     if (/улыб|весел/.test(t)) spec.mouth = 'smile'; if (/зл(ой|ая|ые)|страшн/.test(t)) spec.mouth = 'teeth';
+    if (spec.real && JSON.stringify(spec) !== snap) delete spec.real; // попросили изменить — рисуем по описанию
     spec.seed = 'ai' + MC.hash(t);
     if (!title) { const c = colorName(spec.top.color); const st = { hoodie: 'в худи', tshirt: 'в футболке', jacket: 'в куртке', suit: 'в костюме', armor: 'в броне', dress: 'в платье', robe: 'в мантии', kigu: 'в кигуруми', long: 'в кофте', tank: 'в майке' }[spec.top.style] || ''; title = 'Герой ' + st + (c ? ' (' + c + ')' : ''); }
     else { const c = colorFor(t, TOPN) || (c1 ? c1 : null); if (c) title = cap(adjForm(colorName(c), GEND(title))) + ' ' + title.toLowerCase(); }

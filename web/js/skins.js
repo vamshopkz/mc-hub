@@ -74,6 +74,7 @@
 
   // Скин по описанию: skin, hair, hairStyle, eyes, top{style,color,color2,logo,logoColor}, pants, shoes, extras[]
   SK.make = function (s) {
+    if (s && s.real && MC.REAL_SKINS && MC.REAL_SKINS[s.real]) return SK.fromPal(MC.REAL_SKINS[s.real]);
     const P = new Painter(s.seed || JSON.stringify(s).slice(0, 60));
     const sk = s.skin || '#e8b892';
     const top = Object.assign({ style: 'tshirt', color: '#3a7bd5' }, s.top || {});
@@ -319,6 +320,18 @@
   SK.fromRGBA = function (b64) {
     const c = MC.canvas(64, 64), x = c.getContext('2d'), im = x.createImageData(64, 64);
     try { im.data.set(MC.unb64(b64).subarray(0, 64 * 64 * 4)); } catch (e) { }
+    x.putImageData(im, 0, 0); return c;
+  };
+  // настоящий скин из realskins.js: n, палитра RGBA, индексы (1 или 2 байта)
+  SK.fromPal = function (b64) {
+    const c = MC.canvas(64, 64), x = c.getContext('2d'), im = x.createImageData(64, 64);
+    try {
+      const b = MC.unb64(b64), n = (b[0] << 8) | b[1], o = 2 + n * 4, two = n > 256;
+      for (let i = 0; i < 4096; i++) {
+        const j = two ? (b[o + i * 2] << 8) | b[o + i * 2 + 1] : b[o + i], q = 2 + j * 4;
+        im.data[i * 4] = b[q]; im.data[i * 4 + 1] = b[q + 1]; im.data[i * 4 + 2] = b[q + 2]; im.data[i * 4 + 3] = b[q + 3];
+      }
+    } catch (e) { }
     x.putImageData(im, 0, 0); return c;
   };
   SK.clone = function (src) { const c = MC.canvas(64, 64); c.getContext('2d').drawImage(src, 0, 0); return c; };
