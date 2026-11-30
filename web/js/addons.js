@@ -917,6 +917,20 @@
     police: { id: 'mchub:police_car', name: 'Полицейская машина', geo: 'model', model: () => MC.art.MOD.car('#2f5fd8', true), size: [1.6, 1.3], health: 30, speed: 0.5, ride: true, vehicle: true, egg: ['#2f5fd8', '#ffffff'], loot: [['minecraft:iron_ingot', 2, 4]], recipe: [['minecraft:iron_ingot', 5], ['minecraft:redstone', 2], ['minecraft:lapis_lazuli', 1]] }
   };
   AD.MOBS = MOBS;
+  // яйца призыва можно скрафтить на верстаке (в творческом они и так есть в разделе «Природа» → яйца)
+  const ITEM_RU = { 'minecraft:ender_pearl': 'жемчуг Края', 'minecraft:coal': 'уголь', 'minecraft:gold_nugget': 'золотой самородок', 'minecraft:redstone': 'редстоун', 'minecraft:raw_iron': 'сырое железо', 'minecraft:torch': 'факел', 'minecraft:iron_ingot': 'железный слиток', 'minecraft:wheat_seeds': 'семена', 'minecraft:bone': 'кость', 'minecraft:cod': 'треска', 'minecraft:diamond': 'алмаз', 'minecraft:beef': 'говядина', 'minecraft:vine': 'лианы', 'minecraft:lapis_lazuli': 'лазурит', 'minecraft:egg': 'яйцо' };
+  const EGG_RECIPES = {
+    shadow: [['minecraft:egg', 1], ['minecraft:ender_pearl', 1], ['minecraft:coal', 2]],
+    night_guest: [['minecraft:egg', 1], ['minecraft:gold_nugget', 2], ['minecraft:redstone', 1]],
+    ghost_miner: [['minecraft:egg', 1], ['minecraft:raw_iron', 1], ['minecraft:torch', 1]],
+    robot_helper: [['minecraft:egg', 1], ['minecraft:iron_ingot', 3], ['minecraft:redstone', 2]],
+    big_chicken: [['minecraft:egg', 4], ['minecraft:wheat_seeds', 2]],
+    pet_dog: [['minecraft:egg', 1], ['minecraft:bone', 2]],
+    pet_cat: [['minecraft:egg', 1], ['minecraft:cod', 2]],
+    dragon: [['minecraft:egg', 1], ['minecraft:diamond', 2], ['minecraft:ender_pearl', 2]],
+    trex: [['minecraft:egg', 1], ['minecraft:bone', 4], ['minecraft:beef', 1]],
+    longneck: [['minecraft:egg', 1], ['minecraft:bone', 2], ['minecraft:vine', 2]]
+  };
   function mobPart(m, texCanvas) {
     const key = m.id.split(':')[1], C = {};
     C['minecraft:type_family'] = { family: ['mchub', key, m.hostile ? 'monster' : 'mob', 'mob'] };
@@ -973,7 +987,8 @@
       if (m.spawn.day) cond['minecraft:brightness_filter'] = { min: 7, max: 15, adjust_for_weather: false };
       bp['spawn_rules/mchub_' + key + '.json'] = J({ format_version: '1.8.0', 'minecraft:spawn_rules': { description: { identifier: m.id, population_control: m.hostile ? 'monster' : 'animal' }, conditions: [cond] } });
     }
-    if (m.recipe) bp['recipes/mchub_' + key + '_egg.json'] = J({ format_version: '1.12.0', 'minecraft:recipe_shapeless': { description: { identifier: m.id + '_egg_recipe' }, tags: ['crafting_table'], ingredients: m.recipe.map(([it, c]) => ({ item: it, count: c })), result: { item: m.id + '_spawn_egg', count: 1 } } });
+    const rec = m.recipe || EGG_RECIPES[key] || [['minecraft:egg', 1], [(m.loot && m.loot[0] && m.loot[0][0]) || 'minecraft:bone', 2], [['minecraft:redstone', 'minecraft:coal', 'minecraft:string', 'minecraft:feather', 'minecraft:flint', 'minecraft:paper'][MC.hash(m.id) % 6], 1]];
+    if (rec) bp['recipes/mchub_' + key + '_egg.json'] = J({ format_version: '1.12.0', 'minecraft:recipe_shapeless': { description: { identifier: m.id + '_egg_recipe' }, tags: ['crafting_table'], ingredients: rec.map(([it, c]) => ({ item: it, count: c })), result: { item: m.id + '_spawn_egg', count: 1 } } });
     let geoId, geoFile, png;
     if (m.geo === 'humanoid') { geoId = 'geometry.mchub_humanoid'; geoFile = HUMANOID_GEO; const sk = MC.skins.clone(texCanvas || MC.art.skin(m.skin)); if (m.ghost) { const x = sk.getContext('2d'), im = x.getImageData(0, 0, 64, 64); for (let i = 3; i < im.data.length; i += 4) im.data[i] = Math.round(im.data[i] * 0.62); x.putImageData(im, 0, 0); } png = MC.canvasPNG(sk); }
     else if (m.geo === 'chicken') { const at = makeAtlas(); geoFile = chickenGeo(at, m.colors); geoId = geoFile['minecraft:geometry'][0].description.identifier = 'geometry.mchub_' + key; png = MC.canvasPNG(at.cv); }
@@ -1007,17 +1022,20 @@
       ['throne', 'Трон', M.throne(), { box: [[-8, 0, -8], [16, 16, 16]], scale: 0.7 }, [['minecraft:gold_ingot', 4]]],
       ['banner', 'Флаг замка', M.banner(), { box: [[-8, 0, -1], [16, 16, 2]], scale: 0.75 }, [['minecraft:string', 2], ['minecraft:stick', 1]]],
       ['pc', 'Компьютер', [B(-0.5, 0.58, -0.4, 1, 0.08, 0.8, '#2a2a2e'), B(-0.45, 0, -0.35, 0.08, 0.58, 0.08, '#2a2a2e'), B(0.37, 0, -0.35, 0.08, 0.58, 0.08, '#2a2a2e'), B(-0.45, 0, 0.27, 0.08, 0.58, 0.08, '#2a2a2e'), B(0.37, 0, 0.27, 0.08, 0.58, 0.08, '#2a2a2e'), B(-0.35, 0.66, -0.2, 0.7, 0.45, 0.05, { pz: 'screen', side: '#111111' }), B(-0.3, 0.66, 0.05, 0.6, 0.03, 0.18, '#333333')], { box: [[-8, 0, -7], [16, 16, 14]] }, [['minecraft:redstone', 2], ['minecraft:glass', 1], ['minecraft:iron_ingot', 1]]]
-    ].filter(f => !only || only.indexOf(f[0]) >= 0);
+    ];
+    // атлас и модели строим из полного списка: тогда в «сборке» разные мебельные моды дают одинаковую картинку и не портят друг друга
     const at = makeAtlas(), bp = {}, rp = {}, blocks = {}, lang = [], sfx = tint ? '_' + tint.slice(1) : '';
-    for (const [k0, name, model, o, rec] of LIST) {
+    const geos = LIST.map(([k0, , model, o]) => J(geoFromModel('mchub_' + k0 + sfx, model, at, o.scale)));
+    LIST.forEach(([k0, name, model, o, rec], i) => {
+      if (only && only.indexOf(k0) < 0) return;
       const k = k0 + sfx, id = 'mchub:' + k;
-      rp['models/blocks/mchub_' + k + '.geo.json'] = J(geoFromModel('mchub_' + k, model, at, o.scale));
+      rp['models/blocks/mchub_' + k + '.geo.json'] = geos[i];
       const comps = { 'minecraft:geometry': 'geometry.mchub_' + k, 'minecraft:material_instances': { '*': { texture: 'mchub_furniture' + sfx, render_method: 'alpha_test' } }, 'minecraft:collision_box': { origin: o.box[0], size: o.box[1] }, 'minecraft:selection_box': { origin: o.box[0], size: o.box[1] }, 'minecraft:destructible_by_mining': { seconds_to_destroy: 0.6 }, 'minecraft:destructible_by_explosion': { explosion_resistance: 3 }, 'minecraft:light_dampening': 0 };
       if (o.light) comps['minecraft:light_emission'] = o.light;
       bp['blocks/mchub_' + k + '.json'] = J({ format_version: '1.20.80', 'minecraft:block': { description: { identifier: id, menu_category: { category: 'construction' } }, components: comps } });
       bp['recipes/mchub_' + k + '.json'] = J({ format_version: '1.12.0', 'minecraft:recipe_shapeless': { description: { identifier: id + '_recipe' }, tags: ['crafting_table'], ingredients: rec.map(([it, c]) => ({ item: it, count: c })), result: { item: id, count: 1 } } });
       blocks[id] = { sound: 'wood' }; lang.push('tile.' + id + '.name=' + name);
-    }
+    });
     rp['textures/blocks/mchub_furniture' + sfx + '.png'] = MC.canvasPNG(at.cv);
     return [{ id: 'furniture' + sfx + ':' + (only || ['all']).join(','), bp, rp, blocks, terrain: { ['mchub_furniture' + sfx]: { textures: 'textures/blocks/mchub_furniture' + sfx } }, lang }];
   }
@@ -1122,8 +1140,10 @@
 
   const cheatPart = k => ({ id: 'cheat:' + k, script: srcOf(CH[k]), ui: k === 'chest', hello: CHEAT_HELLO[k], short: k });
   AD.cheatPart = cheatPart; AD.CHEATS = CH;
+  AD.ext = AD.ext || {}; // моды из других файлов (machines.js): { parts(), how }
   AD.parts = function (item) {
     if (item.parts) return item.parts();
+    if (AD.ext[item.id]) return AD.ext[item.id].parts();
     if (item.cat === 'cheats') { const k = item.id.slice(2); return CH[k] ? [cheatPart(k)] : []; }
     if (item.cat === 'shaders') { const f = SHADER_REAL[item.id]; if (!f) return []; const ps = f(); ps.forEach(p => p.hello = SHADER_HELLO[item.id]); return ps; }
     const r = MOD_REAL[item.id]; if (!r) return [];
@@ -1134,7 +1154,7 @@
     ps.forEach(p => p.hello = r.hello);
     return ps;
   };
-  AD.has = item => !!item && (item.parts ? true : item.cat === 'cheats' ? !!CH[item.id.slice(2)] : item.cat === 'shaders' ? !!SHADER_REAL[item.id] : !!MOD_REAL[item.id]);
+  AD.has = item => !!item && (item.parts || AD.ext[item.id] ? true : item.cat === 'cheats' ? !!CH[item.id.slice(2)] : item.cat === 'shaders' ? !!SHADER_REAL[item.id] : !!MOD_REAL[item.id]);
 
   function manifest(key, name, desc, kind, extra) {
     const u = s => MC.uuid(key + ':' + kind + ':' + s);
@@ -1154,11 +1174,12 @@
   // собрать пак из деталей: одна деталь — свой пак, несколько — один общий («сборка»)
   AD.assemble = function (key, name, desc, parts, icon) {
     const seen = new Set(); parts = parts.filter(p => p && !seen.has(p.id) && seen.add(p.id));
-    const bp = {}, rp = {}, biomes = {}, terrain = {}, blocks = {}, lang = [], parts2 = new Set();
-    for (const p of parts) { Object.assign(bp, p.bp || {}); Object.assign(rp, p.rp || {}); Object.assign(biomes, p.biomes || {}); Object.assign(terrain, p.terrain || {}); Object.assign(blocks, p.blocks || {}); lang.push(...(p.lang || [])); (p.particles || []).forEach(x => parts2.add(x)); }
+    const bp = {}, rp = {}, biomes = {}, terrain = {}, blocks = {}, lang = [], parts2 = new Set(), flip = {};
+    for (const p of parts) { (p.flip || []).forEach(f => flip[f.atlas_tile] = f); Object.assign(bp, p.bp || {}); Object.assign(rp, p.rp || {}); Object.assign(biomes, p.biomes || {}); Object.assign(terrain, p.terrain || {}); Object.assign(blocks, p.blocks || {}); lang.push(...(p.lang || [])); (p.particles || []).forEach(x => parts2.add(x)); }
     if (parts2.size) { rp['textures/particle/mchub_particles.png'] = MC.fx.atlasPNG(); for (const id of parts2) rp['particles/' + id.replace(':', '_') + '.json'] = J(MC.fx.particle(id)); }
     if (Object.keys(biomes).length) rp['biomes_client.json'] = J({ biomes });
     if (Object.keys(terrain).length) rp['textures/terrain_texture.json'] = J({ resource_pack_name: 'mchub', texture_name: 'atlas.terrain', padding: 8, num_mip_levels: 4, texture_data: terrain });
+    if (Object.keys(flip).length) rp['textures/flipbook_textures.json'] = J(Object.values(flip));
     if (Object.keys(blocks).length) rp['blocks.json'] = J(Object.assign({ format_version: [1, 1, 0] }, blocks));
     if (lang.length) { const t = lang.join('\n') + '\n'; rp['texts/en_US.lang'] = t; rp['texts/ru_RU.lang'] = t; rp['texts/languages.json'] = '["en_US","ru_RU"]'; }
     const hasScript = parts.some(p => p.script), ui = parts.some(p => p.ui);
@@ -1210,9 +1231,10 @@
     if (item.how) return item.how;
     if (item.cat === 'cheats') return CHEAT_HELLO[item.id.slice(2)] || '';
     if (item.cat === 'shaders') return SHADER_HELLO[item.id] || '';
+    if (AD.ext[item.id]) return AD.ext[item.id].how;
     const r = MOD_REAL[item.id]; if (!r) return '';
     if (r.furniture) return 'Мебель лежит в творческом инвентаре (раздел «Конструкции»). В выживании скрафти на верстаке: стул — 3 палки, стол — 4 палки, лампа — факел и палка, кресло — 2 палки и кожа, телевизор — стекло, редстоун и железо.';
-    if (r.mobs) return r.hello + ' В творческом режиме возьми «Яйцо призыва».';
+    if (r.mobs) return r.hello + ' Яйцо призыва лежит в творческом инвентаре (раздел «Природа», в конце — яйца; или поиск «Яйцо призыва»). В выживании его можно скрафтить на верстаке: обычное яйцо + ' + r.mobs.map(k => { const m = MOBS[k], rec = m.recipe || EGG_RECIPES[m.id.split(':')[1]] || []; return m.name.toLowerCase() + ' — ' + rec.filter(x => x[0] !== 'minecraft:egg').map(x => (ITEM_RU[x[0]] || x[0].split(':')[1]) + ' ×' + x[1]).join(', '); }).join('; ') + '.';
     return r.hello;
   };
 })();

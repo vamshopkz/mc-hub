@@ -273,12 +273,31 @@
     S.box(0, 0, 0, 1.4, 2, 1.4, 'metal'); S.box(.2, .8, 1.4, 1, .6, .02, 'screen', { emissive: true });
     return { bg: sky('#2a3140', '#151a24') };
   };
+  // механизмы: те же 3D-модели и картинки, что в паке для Minecraft (machines.js)
+  const FKM = { north: 'nz', south: 'pz', east: 'px', west: 'nx', up: 'py', down: 'ny' };
+  const mblk = (S, x, y, z, k, on, o = {}) => {
+    const m = MC.mach.model(k, on, o.f, o.conn), lit = on && MC.mach.BL[k].light;
+    for (const q of m.cubes) {
+      let [ox, oy, oz] = q.o, [w, h, d] = q.s;
+      if (o.rot) { const nx = -(oz + d), nz = ox; ox = nx; oz = nz; const t = w; w = d; d = t; }
+      const col = q.c == null ? '#59616d' : MC.mach.PAL[q.c], spec = {};
+      for (const fc in FKM) { const mt = typeof q.f === 'string' ? q.f : q.f && q.f[fc]; spec[FKM[fc]] = mt ? 'mach_' + m.mats[mt] : col; }
+      S.box(x + 0.5 + ox / 16, y + oy / 16, z + 0.5 + oz / 16, w / 16, h / 16, d / 16, spec, lit && q.f === 'bulb' ? { emissive: true } : {});
+    }
+  };
+  const wires = (S, list, others) => {
+    const set = new Set(list.concat(others).map(p => p.join(',')));
+    for (const [x, z] of list) { let c = 0; [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]].forEach(([a, e, b]) => { if (set.has((x + a) + ',' + (z + e))) c |= b; }); mblk(S, x, 1, z, 'wire', true, { conn: c }); }
+  };
   SC.mechGears = (S) => {
-    S.box(0, -1, 0, 9, 1, 5, 'stone_brick');
-    S.box(0, 0, 0, 9, 5, .6, 'stone_brick');
-    put(S, MOD.gear(1.5, 12), 2.2, 2.4, .6); put(S, MOD.gear(1, 9, 'gold_block'), 4.75, 2.9, .6, 0, 1, R.RZ(.2)); put(S, MOD.gear(.8, 8), 6.5, 1.6, .6, 0, 1, R.RZ(.4));
-    S.box(6.4, 0, 1, .3, .3, 3, 'metal'); S.box(6, 0, 3.5, 1.2, 1.2, 1.2, 'metal'); S.box(6.2, .6, 4.7, .8, .4, .02, 'n:#ff5a2a', { emissive: true });
-    return { yaw: 0.45, pitch: 0.35, bg: sky('#2a2416', '#14110a'), post: (c, W, H) => vignette(c, W, H, 0.45) };
+    island(S, 7, 6, 'grass', { depth: 1, pick: (x, z) => x >= 1 && x <= 5 && z >= 1 && z <= 4 ? 'planks' : null });
+    mblk(S, 1, 1, 2, 'motor', true, { rot: 1 }); S.box(1.3, 1, 3.1, .4, .12, .3, 'cobblestone'); S.box(1.45, 1.1, 3.15, .1, .45, .1, 'planks'); S.box(1.43, 1.5, 3.13, .14, .1, .14, 'c:#c0392b');
+    mblk(S, 2, 1, 2, 'gear', true); mblk(S, 3, 1, 2, 'gear', true, { f: 1 }); mblk(S, 3, 1, 3, 'gear', true, { rot: 1 });
+    mblk(S, 4, 1, 2, 'crusher', true); S.box(4.25, 1.9, 2.3, .3, .3, .3, 'cobblestone'); S.box(4.5, 1.9, 2.5, .25, .25, .25, 'c:#d8af93');
+    S.box(5.15, 1, 2.3, .3, .3, .3, 'gravel'); S.box(5.3, 1, 1.85, .25, .25, .25, 'c:#e8e8e8');
+    mblk(S, 2, 1, 1, 'drill', true); mblk(S, 4, 1, 3, 'smelter', true); mblk(S, 2, 1, 3, 'saw', true, { rot: 1 }); S.box(2.1, 1.75, 3.3, .8, .25, .25, 'log');
+    mblk(S, 3, 1, 4, 'fan', true); fig(S, 'nubik', 3.5, 2.3, 4.5, PI / 4, { ra: -2.8, la: -2.8 }, 0.8);
+    return { zoom: 1.08, fitPts: [[0, 0.6, 0], [7, 0.6, 0], [0, 0.6, 6], [7, 0.6, 6], [0, -0.6, 6], [7, -0.6, 6], [3.5, 3.6, 4.5], [1, 2.2, 2]], bg: DAY(), post: (c, W, H, S) => { for (let k = 0; k < 3; k++) { const p = S.project(3.5, 1.6 + k * .3, 4.5); glow(c, p[0], p[1], W * 0.02, 'rgba(255,255,255,.55)'); } const q = S.project(4.5, 1.9, 3.5); glow(c, q[0], q[1], W * 0.06, 'rgba(255,140,40,.45)'); } };
   };
   SC.mechFarm = (S) => {
     island(S, 10, 8, 'grass');
@@ -300,11 +319,13 @@
     return { bg: DAY(), post: (c, W, H, S) => { const p = S.project(3.5, 4.5, 3.5); glow(c, p[0], p[1], W * 0.08, 'rgba(255,60,60,.6)'); } };
   };
   SC.mechWind = (S) => {
-    island(S, 11, 8, 'grass');
-    put(S, MOD.windmill(0.3), 2.5, 1, 2.5, 0); put(S, MOD.windmill(1.0), 7.5, 1, 2, 0);
-    for (const [x, z] of [[3, 6], [6, 6], [9, 5]]) put(S, MOD.lantern(), x, 1, z);
-    S.box(2.5, 4.3, 3.2, 5, .05, .05, '#222'); S.box(3, 2.3, 6, 3, .05, .05, '#222');
-    return { bg: sky('#ff9a5a', '#5a3aa0'), post: (c, W, H) => { tint(c, W, H, 'rgba(40,20,80,.18)'); } };
+    island(S, 10, 6, 'grass', { depth: 1, pick: (x, z) => (z >= 1 && z <= 4 && x >= 1 && x <= 8) ? (z === 3 ? 'cobblestone' : 'planks') : null });
+    mblk(S, 1, 1, 2, 'windmill', true, { rot: 1 });
+    for (const x of [6, 7]) mblk(S, x, 1, 1, 'solar_panel', true);
+    const lamps = [[4, 4], [6, 4], [8, 4], [2, 1]];
+    wires(S, [[2, 2], [3, 2], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [7, 2], [8, 3]], lamps.concat([[1, 2], [6, 1], [7, 1]]));
+    for (const [x, z] of lamps) mblk(S, x, 1, z, 'lamp', true);
+    return { zoom: 1.08, fitPts: [[0, 0.6, 0], [10, 0.6, 0], [0, 0.6, 6], [10, 0.6, 6], [0, -0.6, 6], [10, -0.6, 6], [1.5, 2.9, 2.5]], bg: sky('#ff9a5a', '#5a3aa0'), post: (c, W, H, S) => { for (const [x, z] of lamps) { const p = S.project(x + .5, 1.45, z + .5); glow(c, p[0], p[1], W * 0.07, 'rgba(255,220,120,.5)'); } } };
   };
   SC.furnHome = (S) => {
     room(S, 7, 6, 'planks', 'wallpaper', 3);
@@ -629,7 +650,7 @@
       if (o.post) o.post(ctx, W, H, S);
       return;
     }
-    S.render(ctx, W, H, { yaw: o.yaw, pitch: o.pitch, pad: o.pad != null ? o.pad * W : W * 0.03, bg: o.bg, zoom: o.zoom || 1.25 });
+    S.render(ctx, W, H, { yaw: o.yaw, pitch: o.pitch, pad: o.pad != null ? o.pad * W : W * 0.03, bg: o.bg, zoom: o.zoom || 1.25, fitPts: o.fitPts });
     if (o.post) { ctx.save(); o.post(ctx, W, H, S); ctx.restore(); }
   };
 })();

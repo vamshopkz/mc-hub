@@ -218,6 +218,7 @@
     else (G[name] || G.stone)(p);
     c = p.canvas(); cache.set(name, c); return c;
   };
+  T.put = (name, canvas) => cache.set(name, canvas); // готовая картинка (блоки механизмов)
   T.has = name => !!G[name] || /^[cfn]:/.test(name);
   const TRANS = /^(water|glass|slime|honey|ice|portal|cloud|wheat)$/;
   T.isTrans = name => TRANS.test(name);
