@@ -1080,11 +1080,13 @@
     const rp = {};
     for (const n of MC.fx.HD_LIST) {
       rp['textures/blocks/' + n + '.png'] = MC.canvasPNG(MC.fx.hd(n));
-      rp['textures/blocks/' + n + '_heightmap.png'] = MC.canvasPNG(MC.fx.heightmap(n));
-      rp['textures/blocks/' + n + '.texture_set.json'] = J({ format_version: '1.16.100', 'minecraft:texture_set': { color: n, metalness_emissive_roughness: /gold_block|iron_block/.test(n) ? [200, 0, 90] : /diamond_block|glass|obsidian/.test(n) ? [0, 0, 60] : [0, 0, 220], heightmap: n + '_heightmap' } });
+      // карта нормалей (цветная — так можно), а не карта высот: Minecraft принимает карту высот только одноканальной, иначе весь набор с ошибкой
+      rp['textures/blocks/' + n + '_normal.png'] = MC.canvasPNG(MC.fx.normalmap(n, /glass/.test(n) ? 0.6 : 2.2));
+      rp['textures/blocks/' + n + '.texture_set.json'] = J({ format_version: '1.16.100', 'minecraft:texture_set': { color: n, metalness_emissive_roughness: /gold_block|iron_block/.test(n) ? [200, 0, 90] : /diamond_block|glass|obsidian/.test(n) ? [0, 0, 60] : [0, 0, 220], normal: n + '_normal' } });
     }
-    // крошечный скрипт: пак становится «модом + ресурсами» — включается как все (в наборах поведения) и здоровается в чате
-    return { id: 'hd', rp, script: '// HD-текстуры', short: 'реализм' };
+    // крошечный скрипт: пак становится «модом + ресурсами» — включается как все (в наборах поведения) и здоровается в чате;
+    // pbr: «Яркая графика» (Vibrant Visuals) остаётся включённой и использует наши объёмные текстуры
+    return { id: 'hd', rp, script: '// HD-текстуры', pbr: true, short: 'реализм' };
   };
   AD.P = P;
 
@@ -1146,7 +1148,7 @@
     'sh-tropic': () => [P.water('clear', { color: '#2fe0c8', fog: '#3ff0d8', transparency: 0.25, distance: 90 })],
     'sh-pinkwater': () => [P.water('calm', { color: '#ff6fb5', fog: '#ff8fc8', transparency: 0.45, distance: 50 })]
   };
-  const SHADER_HELLO = { 'sh-ultra': 'Ультра Реализм: новые подробные текстуры блоков. С «Яркой графикой» (Vibrant Visuals) — ещё и объём.', 'sh-water': 'Живая вода: волны на воде, блики солнца, круги от дождя.', 'sh-reef': 'Кристальная вода: прозрачная вода, далеко видно дно.', 'sh-rainwaves': 'Волны в дождь: в дождь по воде бегут волны и круги, у лодки брызги.', 'sh-sand': 'Песчинки: песок осыпается горкой, летят песчинки.', 'sh-mix': 'Песок + вода: песок у воды намокает и становится грязью, на солнце высыхает.', 'sh-lava': 'Лава искрит, шипит у воды и плавит песок в стекло.', 'sh-elements': 'Физика стихий: песок осыпается, мокнет у воды, плавится у лавы.', 'sh-slime': 'Прыгни на блок слизи — он сплющится и подбросит тебя!', 'sh-honey': 'Встань на мёд — он проминается и тянет вниз.', 'sh-wind': 'Ветер: с деревьев летят листья.', 'sh-storm': 'Ураган: ветер толкает, листья несутся, в дождь — тёмный туман.', 'sh-sakura': 'Сакура: с деревьев летят розовые лепестки.', 'sh-autumn': 'Осень: с деревьев летят оранжевые листья.', 'sh-aurora': 'Ночью на севере неба переливается сияние.', 'sh-sunset': 'Золотой закат: большое солнце и тёплая дымка на закате.', 'sh-rain': 'Ливень: лужи, круги и брызги в дождь.', 'sh-torch': 'Возьми факел в руку — вокруг станет светло, свет мерцает.', 'sh-snow': 'Снегопад: снег идёт и копится на блоках.', 'sh-fireflies': 'Ночью над травой летают светлячки.', 'sh-stars': 'Звёздная ночь: звёзды мерцают и сияние в небе.', 'sh-mist': 'Утром мир окутывает белый туман.', 'sh-caveglow': 'В пещерах парят светящиеся споры.', 'sh-neon': 'Ночью мир становится фиолетово-неоновым.', 'sh-tropic': 'Тропическая бирюзовая вода.', 'sh-pinkwater': 'Розовая вода во всём мире!' };
+  const SHADER_HELLO = { 'sh-ultra': 'Ультра Реализм: подробные текстуры 64×64 для камня, булыжника, досок, брёвен, кирпичей, руд и блоков металла. Включи в настройках Minecraft «Видео» → «Яркая графика» (Vibrant Visuals), если она есть на твоём телефоне, — блоки станут объёмными, металл заблестит', 'sh-water': 'Живая вода: волны на воде, блики солнца, круги от дождя.', 'sh-reef': 'Кристальная вода: прозрачная вода, далеко видно дно.', 'sh-rainwaves': 'Волны в дождь: в дождь по воде бегут волны и круги, у лодки брызги.', 'sh-sand': 'Песчинки: песок осыпается горкой, летят песчинки.', 'sh-mix': 'Песок + вода: песок у воды намокает и становится грязью, на солнце высыхает.', 'sh-lava': 'Лава искрит, шипит у воды и плавит песок в стекло.', 'sh-elements': 'Физика стихий: песок осыпается, мокнет у воды, плавится у лавы.', 'sh-slime': 'Прыгни на блок слизи — он сплющится и подбросит тебя!', 'sh-honey': 'Встань на мёд — он проминается и тянет вниз.', 'sh-wind': 'Ветер: с деревьев летят листья.', 'sh-storm': 'Ураган: ветер толкает, листья несутся, в дождь — тёмный туман.', 'sh-sakura': 'Сакура: с деревьев летят розовые лепестки.', 'sh-autumn': 'Осень: с деревьев летят оранжевые листья.', 'sh-aurora': 'Ночью на севере неба переливается сияние.', 'sh-sunset': 'Золотой закат: большое солнце и тёплая дымка на закате.', 'sh-rain': 'Ливень: лужи, круги и брызги в дождь.', 'sh-torch': 'Возьми факел в руку — вокруг станет светло, свет мерцает.', 'sh-snow': 'Снегопад: снег идёт и копится на блоках.', 'sh-fireflies': 'Ночью над травой летают светлячки.', 'sh-stars': 'Звёздная ночь: звёзды мерцают и сияние в небе.', 'sh-mist': 'Утром мир окутывает белый туман.', 'sh-caveglow': 'В пещерах парят светящиеся споры.', 'sh-neon': 'Ночью мир становится фиолетово-неоновым.', 'sh-tropic': 'Тропическая бирюзовая вода.', 'sh-pinkwater': 'Розовая вода во всём мире!' };
 
   const cheatPart = k => ({ id: 'cheat:' + k, script: srcOf(CH[k]), ui: k === 'chest', hello: CHEAT_HELLO[k], short: k });
   AD.cheatPart = cheatPart; AD.CHEATS = CH;
@@ -1173,7 +1175,7 @@
       m.modules.push({ type: 'data', uuid: u('d'), version: [1, 0, 0] });
       if (extra.script) { m.modules.push({ type: 'script', language: 'javascript', uuid: u('s'), version: [1, 0, 0], entry: 'scripts/main.js' }); m.dependencies = [{ module_name: '@minecraft/server', version: SV }]; if (extra.ui) m.dependencies.push({ module_name: '@minecraft/server-ui', version: UIV }); }
       if (extra.rp) (m.dependencies = m.dependencies || []).push({ uuid: MC.uuid(key + ':rp:h'), version: [1, 0, 0] });
-    } else { m.modules.push({ type: 'resources', uuid: u('r'), version: [1, 0, 0] }); if (extra.bp) m.dependencies = [{ uuid: MC.uuid(key + ':bp:h'), version: [1, 0, 0] }]; }
+    } else { m.modules.push({ type: 'resources', uuid: u('r'), version: [1, 0, 0] }); if (extra.bp) m.dependencies = [{ uuid: MC.uuid(key + ':bp:h'), version: [1, 0, 0] }]; if (extra.pbr) { m.capabilities = ['pbr']; m.header.min_engine_version = [1, 21, 120]; } }
     return m;
   }
   function mainScript(name, parts, hello, ui) {
@@ -1203,12 +1205,12 @@
       const B = 'MCHub_' + tag + '_BP/', Rr = 'MCHub_' + tag + '_RP/';
       put(B + 'manifest.json', J(manifest(key, name, desc, 'bp', { script: hasScript, ui, rp: true }))); put(B + 'pack_icon.png', icon);
       for (const k in bp) put(B + k, bp[k]);
-      put(Rr + 'manifest.json', J(manifest(key, name, desc, 'rp', { bp: true }))); put(Rr + 'pack_icon.png', icon);
+      put(Rr + 'manifest.json', J(manifest(key, name, desc, 'rp', { bp: true, pbr: parts.some(p => p.pbr) }))); put(Rr + 'pack_icon.png', icon);
       for (const k in rp) put(Rr + k, rp[k]);
       return { ext: 'mcaddon', files };
     }
     if (needBP) { put('manifest.json', J(manifest(key, name, desc, 'bp', { script: hasScript, ui }))); put('pack_icon.png', icon); for (const k in bp) put(k, bp[k]); return { ext: 'mcpack', files }; }
-    put('manifest.json', J(manifest(key, name, desc, 'rp', {}))); put('pack_icon.png', icon); for (const k in rp) put(k, rp[k]);
+    put('manifest.json', J(manifest(key, name, desc, 'rp', { pbr: parts.some(p => p.pbr) }))); put('pack_icon.png', icon); for (const k in rp) put(k, rp[k]);
     return { ext: 'mcpack', files };
   };
   const built = new Map();

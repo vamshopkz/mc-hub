@@ -35,7 +35,7 @@ window.MCMOCK = function (opts) {
       setWaterlogged(v) { const q = g(); blocks.set(k, Object.assign({}, q, { wl: !!v })); },
       above(n) { return mkBlock(dim, x, y + (n || 1), z); }, below(n) { return mkBlock(dim, x, y - (n || 1), z); },
       getRedstonePower() { return 0; }, center() { return { x: x + 0.5, y: y + 0.5, z: z + 0.5 }; }, bottomCenter() { return { x: x + 0.5, y, z: z + 0.5 }; },
-      hasTag() { return false; }, getComponent() { return undefined; }, isValid: () => true
+      hasTag() { return false; }, getComponent(n) { if (/inventory/.test(n) && /chest/.test(g().id)) { const q = g(); if (!q.inv) { q.inv = mkContainer(27); blocks.set(k, q); } return { container: q.inv }; } return undefined; }, isValid: () => true
     };
     return b;
   }
@@ -78,7 +78,7 @@ window.MCMOCK = function (opts) {
       spawnEntity(t, l) { if (opts.badEntities && opts.badEntities.indexOf(t) >= 0) throw new Error('no entity ' + t); const e = mkEntity(t.split('<')[0], l, d); e._fam = []; if (/seat|submarine|car|rover/.test(t)) e._comps.rideable = mkRideable(e); log.push('spawn ' + t + ' ' + [l.x, l.y, l.z].map(v => Math.round(v * 10) / 10).join(',')); return e; },
       spawnItem(it, l) { log.push('item ' + it.typeId + ' x' + it.amount); const e = mkEntity('minecraft:item', l, d); e._comps.item = { itemStack: it }; return e; },
       spawnParticle(id, l) { if (parts.length < 5000) parts.push(id); },
-      runCommand(c) { cmds.push(c); return { successCount: 1 }; }, runCommandAsync(c) { cmds.push(c); return Promise.resolve({ successCount: 1 }); },
+      runCommand(c) { cmds.push(c.length > 120 ? c.slice(0, 120) : c); const m = /^fill (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) ([a-z_:]+)/.exec(c); if (m && opts.doFill) { const [x1, y1, z1, x2, y2, z2] = m.slice(1, 7).map(Number), id = m[7].indexOf(':') < 0 ? 'minecraft:' + m[7] : m[7]; if ((Math.abs(x2 - x1) + 1) * (Math.abs(y2 - y1) + 1) * (Math.abs(z2 - z1) + 1) > 32768) throw new Error('fill too big'); for (let x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) for (let y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (let z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) blocks.set(key(d.id, x, y, z), { id, states: DEF_STATES(id) }); } return { successCount: 1 }; }, runCommandAsync(c) { cmds.push(c); return Promise.resolve({ successCount: 1 }); },
       playSound(s) { sounds.push(s); }, createExplosion() { return true; },
       getTopmostBlock(l) { for (let y = 200; y > -64; y--) { const b = mkBlock(d, l.x, y, l.z); if (b && !b.isAir) return b; } },
       heightRange: { min: id === 'the_end' ? 0 : -64, max: id === 'the_end' ? 256 : 320 }
@@ -103,7 +103,7 @@ window.MCMOCK = function (opts) {
     getDimension: n => dims[n.replace(/^minecraft:/, '')],
     getDynamicProperty: k => props[k], setDynamicProperty: (k, v) => { props[k] = v; }, getDynamicPropertyIds: () => Object.keys(props),
     getTimeOfDay: () => opts.time != null ? opts.time : (6000 + tick) % 24000, getAbsoluteTime: () => 1000 + tick, getDay: () => 0,
-    getDifficulty: () => opts.difficulty || 'Normal', getEntity: id => entities.find(e => e.id === id),
+    getDifficulty: () => opts.difficulty || 'Normal', getEntity: id => entities.find(e => e.id === id), getDefaultSpawnLocation: () => ({ x: 0, y: 32767, z: 0 }),
     afterEvents: evProxy('after'), beforeEvents: evProxy('before'), seed: '12345', sendMessage: t => msgs.push(t)
   };
   const system = {

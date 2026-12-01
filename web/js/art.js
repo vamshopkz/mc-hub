@@ -450,12 +450,36 @@
     return { bg: (c, W, H) => { sky('#1a0a3a', '#4a2a8a')(c, W, H); stars(c, W, H, 'mg', 50); }, post: (c, W, H, S) => { const ctr = S.project(4, 1.05, 4); c.save(); c.translate(ctr[0], ctr[1]); c.scale(1, 0.5); c.strokeStyle = 'rgba(120,220,255,.9)'; c.shadowColor = '#5ad8ff'; c.shadowBlur = W * 0.03; c.lineWidth = W * 0.008; for (const rr of [0.22, 0.17]) { c.beginPath(); c.arc(0, 0, W * rr, 0, PI * 2); c.stroke(); } for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; c.beginPath(); c.moveTo(Math.cos(a) * W * .17, Math.sin(a) * W * .17); c.lineTo(Math.cos(a + PI * 2 / 3) * W * .17, Math.sin(a + PI * 2 / 3) * W * .17); c.stroke(); } c.restore(); const o = S.project(st[0], st[1] + 2.45, st[2]); glow(c, o[0], o[1], W * 0.12, 'rgba(90,216,255,.8)'); particles(c, W, H, 'mag', 40, ['#9ff', '#c9f', '#fff'], o[0], o[1], W * 0.16, W * 0.012); } };
   };
   SC.otherSpace = (S) => {
-    island(S, 10, 8, 'moon_rock', { sub: 'moon_rock', deep: 'moon_rock', pick: (x, z) => ((x - 6) ** 2 + (z - 2) ** 2 < 2.5) ? null : null });
-    S.box(5, .7, 1, 2.5, .3, 2.5, 'c:#8a8a92');
-    fig(S, 'astro', 3.5, 1, 4.5, PI / 4, { ra: -2.6 });
-    S.box(5.5, 1, 5.5, .08, 2.2, .08, '#ddd'); S.box(5.58, 2.4, 5.5, 1, .6, .05, 'c:#d62828'); S.box(5.58, 2.6, 5.51, .5, .2, .05, 'c:#ffffff');
-    put(S, [B(-1, 0, -1, 2, 1.2, 2, 'metal'), B(-.8, 1.2, -.8, 1.6, .6, 1.6, 'glass')], 8, 1, 2);
-    return { bg: (c, W, H) => { sky('#000004', '#0a0a1e')(c, W, H); stars(c, W, H, 'sp', 120, 1); const x = W * 0.8, y = H * 0.2, r = W * 0.08; glow(c, x, y, r * 2, 'rgba(80,150,255,.35)'); c.fillStyle = '#2a6bd8'; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); c.fillStyle = '#3ab45a'; c.beginPath(); c.arc(x - r * .3, y - r * .2, r * .45, 0, PI * 2); c.fill(); c.beginPath(); c.arc(x + r * .4, y + r * .35, r * .3, 0, PI * 2); c.fill(); } };
+    // те же 3D-модели, что в паке для Minecraft (space.js): купол базы, портал, станция, кристаллы, сыр, флаг, луноход
+    const SPm = MC.space && MC.space.models;
+    const crater = (x, z) => Math.hypot(x - 8, z - 6) < 1.5;
+    for (let x = 0; x < 10; x++) for (let z = 0; z < 8; z++) { if (crater(x, z)) { S.block(x, -1, z, 'moon_basalt'); continue; } S.block(x, 0, z, x < 5 && z < 5 ? 'base_floor' : (x * 7 + z * 3) % 11 === 0 ? 'moon_rock' : 'moon_dust'); }
+    for (let d = 1; d <= 2; d++) for (let x = 0; x < 10; x++) for (let z = 0; z < 8; z++) if (x === 9 || z === 7) S.block(x, -d, z, 'moon_rock');
+    S.block(5, 1, 1, 'moon_rock');
+    // лунная база: металлический пол и купол из стекла — как в игре
+    for (let x = -3; x <= 3; x++) for (let y = 0; y <= 3; y++) for (let z = -3; z <= 3; z++) { const r = Math.hypot(x, y * 1.1, z); if (Math.abs(r - 2.55) < 0.5 && !(z === 3 && x === 0 && y < 2)) S.block(2 + x, 1 + y, 2 + z, 'glass'); }
+    if (SPm) {
+      put(S, SPm.portal(), 2.5, 1, 1.9, PI / 4, 0.9);
+      put(S, SPm.station(), 1.3, 1, 2.9, PI / 4, 0.85);
+      put(S, SPm.rover(), 7.3, 1, 2.0, PI * 0.55, 1.1);
+      put(S, SPm.flag(), 1.4, 1, 6.5, PI / 4, 1.15);
+      put(S, SPm.cheese(true), 4.3, 1, 6.5, PI / 4, 0.95);
+      for (const [x, z, s] of [[7.9, 5.8, 1], [8.5, 6.4, 0.8], [7.4, 6.6, 0.7]]) put(S, SPm.crystal(), x, 0, z, PI / 4 + x, s);
+    }
+    fig(S, 'astro', 6.4, 1, 5.0, PI / 4, { ra: -2.6, la: 0.3 }, 1.15);
+    const earth = MC.space && MC.space.earth();
+    return {
+      zoom: 1.12, fitPts: [[0, -2, 7.5], [10, -2, 7.5], [10, 0, 0], [0, 0, 0], [0, 4.5, 0], [5, 4, 0]],
+      bg: (c, W, H) => {
+        sky('#000004', '#07071a')(c, W, H); stars(c, W, H, 'sp', 140, 1);
+        const x = W * 0.82, y = H * 0.2, r = W * 0.1; glow(c, x, y, r * 2.2, 'rgba(80,150,255,.35)');
+        if (earth) { c.imageSmoothingEnabled = true; c.drawImage(earth, x - r * 1.2, y - r * 1.2, r * 2.4, r * 2.4); }
+      },
+      post: (c, W, H, S2) => {
+        for (const [x, z] of [[7.9, 5.8], [8.5, 6.4], [7.4, 6.6]]) { const q = S2.project(x, 0.4, z); glow(c, q[0], q[1], W * 0.05, 'rgba(150,230,255,.55)'); }
+        const q = S2.project(2.5, 1.6, 1.9); glow(c, q[0], q[1], W * 0.05, 'rgba(90,200,255,.45)');
+      }
+    };
   };
   // подводный мир: те же 3D-модели рыб, лодки, кораллов и сундука, что в паке для Minecraft (sea.js)
   const diver = key => {

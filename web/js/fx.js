@@ -141,6 +141,17 @@
     x.putImageData(im, 0, 0); return c;
   };
 
+  // карта нормалей (RGB) из яркости — для «Яркой графики» (Vibrant Visuals): блоки выглядят объёмными
+  FX.normalmap = function (name, k) {
+    const src = FX.hd(name), S = 64, c = MC.canvas(S, S), x = c.getContext('2d'), sd = src.getContext('2d').getImageData(0, 0, S, S).data, im = x.createImageData(S, S), K = k || 2.2;
+    const h = (px, py) => { const i = ((((py + S) % S) * S) + ((px + S) % S)) * 4; return (sd[i] * 0.3 + sd[i + 1] * 0.59 + sd[i + 2] * 0.11) / 255; };
+    for (let y = 0; y < S; y++) for (let xx = 0; xx < S; xx++) {
+      const dx = (h(xx + 1, y) - h(xx - 1, y)) * K, dy = (h(xx, y + 1) - h(xx, y - 1)) * K, l = Math.hypot(dx, dy, 1), i = (y * S + xx) * 4;
+      im.data[i] = Math.round((-dx / l * 0.5 + 0.5) * 255); im.data[i + 1] = Math.round((-dy / l * 0.5 + 0.5) * 255); im.data[i + 2] = Math.round((1 / l * 0.5 + 0.5) * 255); im.data[i + 3] = 255;
+    }
+    x.putImageData(im, 0, 0); return c;
+  };
+
   // ---------- анимированная вода (серая — Minecraft сам красит её в цвет воды) ----------
   FX.water = function (kind) {
     const S = 32, F = 32, c = MC.canvas(S, S * F), x = c.getContext('2d'), im = x.createImageData(S, S * F), d = im.data;
