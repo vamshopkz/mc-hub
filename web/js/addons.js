@@ -1174,12 +1174,13 @@
   // собрать пак из деталей: одна деталь — свой пак, несколько — один общий («сборка»)
   AD.assemble = function (key, name, desc, parts, icon) {
     const seen = new Set(); parts = parts.filter(p => p && !seen.has(p.id) && seen.add(p.id));
-    const bp = {}, rp = {}, biomes = {}, terrain = {}, blocks = {}, lang = [], parts2 = new Set(), flip = {};
-    for (const p of parts) { (p.flip || []).forEach(f => flip[f.atlas_tile] = f); Object.assign(bp, p.bp || {}); Object.assign(rp, p.rp || {}); Object.assign(biomes, p.biomes || {}); Object.assign(terrain, p.terrain || {}); Object.assign(blocks, p.blocks || {}); lang.push(...(p.lang || [])); (p.particles || []).forEach(x => parts2.add(x)); }
+    const bp = {}, rp = {}, biomes = {}, terrain = {}, blocks = {}, lang = [], parts2 = new Set(), flip = {}, itex = {};
+    for (const p of parts) { (p.flip || []).forEach(f => flip[f.atlas_tile] = f); Object.assign(itex, p.itex || {}); Object.assign(bp, p.bp || {}); Object.assign(rp, p.rp || {}); Object.assign(biomes, p.biomes || {}); Object.assign(terrain, p.terrain || {}); Object.assign(blocks, p.blocks || {}); lang.push(...(p.lang || [])); (p.particles || []).forEach(x => parts2.add(x)); }
     if (parts2.size) { rp['textures/particle/mchub_particles.png'] = MC.fx.atlasPNG(); for (const id of parts2) rp['particles/' + id.replace(':', '_') + '.json'] = J(MC.fx.particle(id)); }
     if (Object.keys(biomes).length) rp['biomes_client.json'] = J({ biomes });
     if (Object.keys(terrain).length) rp['textures/terrain_texture.json'] = J({ resource_pack_name: 'mchub', texture_name: 'atlas.terrain', padding: 8, num_mip_levels: 4, texture_data: terrain });
     if (Object.keys(flip).length) rp['textures/flipbook_textures.json'] = J(Object.values(flip));
+    if (Object.keys(itex).length) rp['textures/item_texture.json'] = J({ resource_pack_name: 'mchub', texture_name: 'atlas.items', texture_data: itex });
     if (Object.keys(blocks).length) rp['blocks.json'] = J(Object.assign({ format_version: [1, 1, 0] }, blocks));
     if (lang.length) { const t = lang.join('\n') + '\n'; rp['texts/en_US.lang'] = t; rp['texts/ru_RU.lang'] = t; rp['texts/languages.json'] = '["en_US","ru_RU"]'; }
     const hasScript = parts.some(p => p.script), ui = parts.some(p => p.ui);

@@ -412,12 +412,35 @@
     put(S, MOD.burger(), 2.2, .8, 2, 0, .8); put(S, MOD.pizza(), 3.6, .8, 2.5, 0, .7); put(S, MOD.fries(), 4.3, .8, 1.8, 0, .9); put(S, MOD.cup(), 2.6, .8, 2.8, 0, .9);
     return { bg: sky('#2a1a14', '#140c0a') };
   };
+  // новые руды: те же текстуры, 3D-кристаллы и броня, что в паке для Minecraft (ores.js)
+  const armored = (key, k) => {
+    const O = MC.ores, base = A.skin(key), c = MC.canvas(64, 64), x = c.getContext('2d'), a1 = O.armorTex(k, 1), a2 = O.armorTex(k, 2);
+    x.drawImage(base, 0, 0);
+    const cp = (img, sx, sy, w, h, dx, dy) => { x.clearRect(dx, dy, w, h); x.drawImage(img, sx, sy, w, h, dx, dy, w, h); };
+    cp(a1, 0, 0, 32, 16, 32, 0); cp(a1, 16, 16, 24, 16, 16, 32); cp(a1, 40, 16, 16, 16, 40, 32); cp(a1, 40, 16, 16, 16, 48, 48);
+    const lg = MC.canvas(16, 16), lx = lg.getContext('2d'); lx.drawImage(a2, 0, 16, 16, 16, 0, 0, 16, 16); lx.drawImage(a1, 0, 16, 16, 16, 0, 0, 16, 16);
+    cp(lg, 0, 0, 16, 16, 0, 32); cp(lg, 0, 0, 16, 16, 0, 48);
+    return c;
+  };
   SC.otherOres = (S) => {
-    room(S, 8, 7, 'deepslate', 'deepslate', 4);
-    for (const [x, y, z, o] of [[-1, 1, 2, 'ore_ruby'], [-1, 2, 4, 'ore_sapphire'], [2, 1, -1, 'ore_amethyst'], [5, 2, -1, 'ore_ruby'], [-1, 0, 5, 'ore_amethyst'], [6, 0, -1, 'ore_sapphire']]) S.block(x, y, z, o);
-    put(S, MOD.crystal('#e8285a', 1.2), 2, 0, 3); put(S, MOD.crystal('#a45cf0', 1.5), 4.5, 0, 2); put(S, MOD.crystal('#2f6bff', 1), 5.5, 0, 5);
-    fig(S, 'nubik', 1.5, 0, 5.5, PI / 3, { ra: -1.4 });
-    return { bg: sky('#0b0b12', '#141420'), post: (c, W, H, S) => { tint(c, W, H, 'rgba(10,5,25,.25)'); for (const [x, y, z, col] of [[2, .8, 3, 'rgba(255,60,110,.4)'], [4.5, 1, 2, 'rgba(180,100,255,.45)'], [5.5, .6, 5, 'rgba(60,120,255,.4)']]) { const p = S.project(x, y, z); glow(c, p[0], p[1], W * 0.16, col); } } };
+    const O = MC.ores, ORE = { r: 'ore_ruby', s: 'ore_sapphire', a: 'ore_amethyst', R: 'ore_ruby_deep', S: 'ore_sapphire_deep', A: 'ore_amethyst_deep' };
+    // стены пещеры: снизу глубинный сланец, сверху камень, в них жилы самоцветов
+    const wallX = ['..r.....', '.rr..s..', '...S.ss.', 'A....SA.'], wallZ = ['......', '..r...', 'R..aa.', 'RR..A.'];
+    for (let y = 0; y < 4; y++) {
+      for (let z = 0; z < 7; z++) { const c = wallX[3 - y][z]; S.block(-1, y, z, ORE[c] || (y < 2 ? 'deepslate' : 'stone')); }
+      for (let x = 0; x < 6; x++) { const c = wallZ[3 - y][x]; S.block(x, y, -1, ORE[c] || (y < 2 ? 'deepslate' : 'stone')); }
+    }
+    for (let x = -1; x < 6; x++) for (let z = -1; z < 7; z++) S.block(x, -1, z, (x * 7 + z * 3) % 11 === 0 ? 'ore_ruby_deep' : (x * 5 + z) % 13 === 0 ? 'ore_amethyst_deep' : 'deepslate');
+    S.block(0, 0, 0, 'gem_block_ruby'); S.block(1, 0, 0, 'gem_block_sapphire'); S.block(0, 0, 1, 'gem_block_amethyst');
+    const CR = [['ruby', 2.6, 1.2, 0.4, 1.5], ['amethyst', 0.9, 3.6, -0.5, 1.7], ['sapphire', 4.6, 2.3, 0.9, 1.3], ['ruby', 0.7, 5.6, 0.2, 1.1], ['amethyst', 4.8, 5.4, 1.4, 1]];
+    for (const [k, x, z, yaw, s] of CR) put(S, O.crystalModel(k), x, 0, z, yaw, s);
+    S.model(SK.figure(armored('nubik', 'ruby'), { ra: -1.9, la: 0.3 }), R.mul(R.T(3.3, 0, 4.6), R.RY(PI / 4), R.S(1.35 / 16)));
+    const GL = { ruby: 'rgba(255,50,100,.5)', sapphire: 'rgba(70,130,255,.5)', amethyst: 'rgba(180,100,255,.55)' };
+    return {
+      zoom: 1.22, fitPts: [[-1, -1, -1], [6, -1, -1], [-1, -1, 7], [6, -1, 7], [-1, 4, -1], [6, 4, -1], [-1, 4, 7], [3.3, 2.8, 4.6]],
+      bg: sky('#0b0b14', '#191326'),
+      post: (c, W, H, S) => { tint(c, W, H, 'rgba(8,4,22,.2)'); for (const [k, x, z, , s] of CR) { const p = S.project(x, 0.45 * s, z); glow(c, p[0], p[1], W * 0.11 * s, GL[k]); } }
+    };
   };
   SC.otherMagic = (S) => {
     island(S, 9, 8, 'grass'); tree(S, 7, 1, 1, 5, 'leaves_cherry');

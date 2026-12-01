@@ -393,7 +393,8 @@
       'minecraft:iron_ore': ['minecraft:raw_iron', 2], 'minecraft:gold_ore': ['minecraft:raw_gold', 2], 'minecraft:copper_ore': ['minecraft:raw_copper', 5], 'minecraft:coal_ore': ['minecraft:coal', 2],
       'minecraft:diamond_ore': ['minecraft:diamond', 2], 'minecraft:lapis_ore': ['minecraft:lapis_lazuli', 8], 'minecraft:redstone_ore': ['minecraft:redstone', 6], 'minecraft:emerald_ore': ['minecraft:emerald', 2],
       'minecraft:bone': ['minecraft:bone_meal', 4], 'minecraft:sugar_cane': ['minecraft:sugar', 2], 'minecraft:blaze_rod': ['minecraft:blaze_powder', 4], 'minecraft:glowstone': ['minecraft:glowstone_dust', 4],
-      'minecraft:wheat': ['minecraft:bread', 1], 'minecraft:clay': ['minecraft:clay_ball', 4], 'minecraft:flint': ['minecraft:gunpowder', 1]
+      'minecraft:wheat': ['minecraft:bread', 1], 'minecraft:clay': ['minecraft:clay_ball', 4], 'minecraft:flint': ['minecraft:gunpowder', 1],
+      'mchub:ruby_ore': ['mchub:ruby', 2], 'mchub:deepslate_ruby_ore': ['mchub:ruby', 2], 'mchub:sapphire_ore': ['mchub:sapphire', 2], 'mchub:deepslate_sapphire_ore': ['mchub:sapphire', 2], 'mchub:amethyst_ore': ['mchub:amethyst', 2], 'mchub:deepslate_amethyst_ore': ['mchub:amethyst', 2]
     };
     function crush(u) {
       const c = { x: u.x + 0.5, y: u.y + 1.2, z: u.z + 0.5 };
@@ -436,6 +437,7 @@
       'minecraft:sand': 'minecraft:glass', 'minecraft:red_sand': 'minecraft:glass', 'minecraft:cobblestone': 'minecraft:stone', 'minecraft:stone': 'minecraft:smooth_stone', 'minecraft:cobbled_deepslate': 'minecraft:deepslate',
       'minecraft:clay_ball': 'minecraft:brick', 'minecraft:clay': 'minecraft:hardened_clay', 'minecraft:netherrack': 'minecraft:netherbrick', 'minecraft:wet_sponge': 'minecraft:sponge', 'minecraft:cactus': 'minecraft:green_dye', 'minecraft:kelp': 'minecraft:dried_kelp',
       'minecraft:beef': 'minecraft:cooked_beef', 'minecraft:porkchop': 'minecraft:cooked_porkchop', 'minecraft:chicken': 'minecraft:cooked_chicken', 'minecraft:mutton': 'minecraft:cooked_mutton', 'minecraft:rabbit': 'minecraft:cooked_rabbit',
+      'mchub:ruby_ore': 'mchub:ruby', 'mchub:deepslate_ruby_ore': 'mchub:ruby', 'mchub:sapphire_ore': 'mchub:sapphire', 'mchub:deepslate_sapphire_ore': 'mchub:sapphire', 'mchub:amethyst_ore': 'mchub:amethyst', 'mchub:deepslate_amethyst_ore': 'mchub:amethyst',
       'minecraft:cod': 'minecraft:cooked_cod', 'minecraft:salmon': 'minecraft:cooked_salmon', 'minecraft:potato': 'minecraft:baked_potato', 'minecraft:chorus_fruit': 'minecraft:popped_chorus_fruit'
     };
     const smeltIt = id => SM[id] ? [SM[id], 1] : WOOD.test(id) ? ['minecraft:charcoal', 1] : null;
@@ -464,9 +466,11 @@
       'minecraft:diamond_ore': 'minecraft:diamond', 'minecraft:deepslate_diamond_ore': 'minecraft:diamond', 'minecraft:emerald_ore': 'minecraft:emerald', 'minecraft:deepslate_emerald_ore': 'minecraft:emerald',
       'minecraft:lapis_ore': ['minecraft:lapis_lazuli', 5], 'minecraft:deepslate_lapis_ore': ['minecraft:lapis_lazuli', 5],
       'minecraft:redstone_ore': ['minecraft:redstone', 4], 'minecraft:lit_redstone_ore': ['minecraft:redstone', 4], 'minecraft:deepslate_redstone_ore': ['minecraft:redstone', 4], 'minecraft:lit_deepslate_redstone_ore': ['minecraft:redstone', 4],
-      'minecraft:clay': ['minecraft:clay_ball', 4], 'minecraft:glowstone': ['minecraft:glowstone_dust', 3]
+      'minecraft:clay': ['minecraft:clay_ball', 4], 'minecraft:glowstone': ['minecraft:glowstone_dust', 3],
+      'mchub:ruby_ore': 'mchub:ruby', 'mchub:deepslate_ruby_ore': 'mchub:ruby', 'mchub:sapphire_ore': 'mchub:sapphire', 'mchub:deepslate_sapphire_ore': 'mchub:sapphire', 'mchub:amethyst_ore': 'mchub:amethyst', 'mchub:deepslate_amethyst_ore': 'mchub:amethyst',
+      'mchub:ruby_crystal': ['mchub:ruby', 2], 'mchub:sapphire_crystal': ['mchub:sapphire', 2], 'mchub:amethyst_crystal': ['mchub:amethyst', 2]
     };
-    const STOP = /water|lava|bedrock|barrier|portal|command_block|structure|chest|barrel|shulker|furnace|hopper|dispenser|dropper|spawner|^mchub:/;
+    const STOP = /water|lava|bedrock|barrier|portal|command_block|structure|chest|barrel|shulker|furnace|hopper|dispenser|dropper|spawner|^mchub:(?!(deepslate_)?(ruby|sapphire|amethyst)_(ore|crystal)$)/;
     const NODROP = /grass$|short_grass|tall_grass|tallgrass|fern|flower|leaves|vine|snow_layer|deadbush|seagrass|kelp|torch|rail|carpet|button|lever|pressure_plate|sign|ice$/;
     function drill(u) {
       const k = kk(u.d.id, u.x, u.y, u.z); let y = DEPTH.get(k); if (y === undefined) y = u.y - 1;
