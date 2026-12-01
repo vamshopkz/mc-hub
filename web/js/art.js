@@ -457,14 +457,41 @@
     put(S, [B(-1, 0, -1, 2, 1.2, 2, 'metal'), B(-.8, 1.2, -.8, 1.6, .6, 1.6, 'glass')], 8, 1, 2);
     return { bg: (c, W, H) => { sky('#000004', '#0a0a1e')(c, W, H); stars(c, W, H, 'sp', 120, 1); const x = W * 0.8, y = H * 0.2, r = W * 0.08; glow(c, x, y, r * 2, 'rgba(80,150,255,.35)'); c.fillStyle = '#2a6bd8'; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); c.fillStyle = '#3ab45a'; c.beginPath(); c.arc(x - r * .3, y - r * .2, r * .45, 0, PI * 2); c.fill(); c.beginPath(); c.arc(x + r * .4, y + r * .35, r * .3, 0, PI * 2); c.fill(); } };
   };
+  // подводный мир: те же 3D-модели рыб, лодки, кораллов и сундука, что в паке для Minecraft (sea.js)
+  const diver = key => {
+    const SE = MC.sea, c = MC.canvas(64, 64), x = c.getContext('2d'), m = SE.maskTex(), f = SE.finsTex();
+    x.drawImage(A.skin(key), 0, 0);
+    const cp = (img, sx, sy, w, h, dx, dy) => { x.clearRect(dx, dy, w, h); x.drawImage(img, sx, sy, w, h, dx, dy, w, h); };
+    cp(m, 0, 0, 32, 16, 32, 0); cp(f, 0, 16, 16, 16, 0, 32); cp(f, 0, 16, 16, 16, 0, 48);
+    return c;
+  };
   SC.otherOcean = (S) => {
-    island(S, 10, 8, 'sand', { sub: 'sand' });
-    for (const [x, z, h, m] of [[1, 1, 2, 'coral'], [2, 1, 1, 'c:#ffb347'], [7, 1, 3, 'coral'], [8, 2, 1, 'c:#ffd21f'], [1, 6, 2, 'prismarine']]) for (let y = 1; y <= h; y++) S.block(x, y, z, m);
-    for (const [x, z, h] of [[4, 1, 3], [5, 6, 2], [9, 4, 3]]) S.box(x + .4, 1, z + .4, .2, h, .2, 'c:#3a9d3a');
-    put(S, MOD.sub(), 5, 3.5, 4, PI / 5, 1.1);
-    for (const [x, y, z, col] of [[2.5, 3, 4, '#ff8a2a'], [3, 4.5, 6, '#2ad1ff'], [7.5, 2.4, 6, '#ffd21f'], [8, 4.8, 2, '#ff4fa8']]) put(S, MOD.fish(col), x, y, z, PI / 2, 1.2);
-    S.block(3, 1, 3, 'chest');
-    return { bg: sky('#0a4a7a', '#0a2a4a'), post: (c, W, H) => { tint(c, W, H, 'rgba(20,90,160,.32)'); c.globalAlpha = .18; c.fillStyle = '#bff'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(W * (0.1 + i * 0.2), 0); c.lineTo(W * (0.16 + i * 0.2), 0); c.lineTo(W * (0.05 + i * 0.22), H); c.lineTo(W * (0.0 + i * 0.22), H); c.fill(); } c.globalAlpha = 1; particles(c, W, H, 'bub', 25, ['rgba(255,255,255,.6)'], W * 0.4, H * 0.4, W * 0.35, W * 0.012); } };
+    const SE = MC.sea;
+    if (!SE) { island(S, 10, 8, 'sand', { sub: 'sand' }); put(S, MOD.sub(), 5, 3.5, 4, PI / 5, 1.1); return { bg: sky('#0a4a7a', '#0a2a4a') }; }
+    island(S, 8, 6, 'sand', { sub: 'sand' });
+    for (const [x, z, h, m] of [[0, 0, 2, 'c:#3a8ad8'], [1, 0, 1, 'c:#ff6aa8'], [0, 1, 1, 'c:#ffb347'], [6, 0, 1, 'c:#ffd21f'], [7, 0, 2, 'c:#a04ad8'], [7, 1, 1, 'c:#3a8ad8']]) for (let y = 1; y <= h; y++) S.block(x, y, z, m);
+    for (const [x, z, h] of [[3, 0, 4], [5, 0, 3], [0, 3, 4], [0, 5, 2]]) { S.box(x + .42, 1, z + .42, .16, h, .16, 'c:#2f8a3a'); S.box(x + .3, 1 + h * .5, z + .45, .14, .5, .1, 'c:#3aa04a'); S.box(x + .5, 1 + h * .3, z + .4, .14, .4, .1, 'c:#3aa04a'); }
+    for (const [k, x, y, z] of [['purple', 0, 3, 0], ['orange', 1, 2, 0], ['pink', 0, 2, 1], ['cyan', 2, 1, 0], ['pink', 2, 1, 1], ['cyan', 7, 3, 0], ['orange', 6, 2, 0], ['pink', 7, 2, 1], ['purple', 6, 1, 1], ['cyan', 0, 1, 2], ['orange', 7, 1, 2], ['purple', 4, 1, 0], ['pink', 7, 1, 4]]) put(S, SE.coralModel(k), x + .5, y, z + .5);
+    const RT = 3 * PI / 4, LT = -PI / 4; // боком к камере: нос вправо / влево
+    put(S, SE.chestModel(true), 1.7, 1, 4.6, PI / 4, 1.3);
+    put(S, SE.clamModel(true), 6.4, 1, 5.0, PI / 4, 1.25);
+    put(S, SE.sharkModel(), 2.6, 4.9, 1.0, RT, .85);
+    put(S, SE.subModel(), 4.2, 2.3, 2.6, RT, 1.05);
+    put(S, SE.jellyModel(), 7.3, 3.0, 2.8, 0, 1.15);
+    put(S, SE.jellyModel(), 6.7, 4.4, 1.2, .5, .85);
+    S.model(SK.figure(diver('nubik'), { ra: -2.9, la: -2.9, rl: .35, ll: -.35 }), R.mul(R.T(1.5, 3.9, 5.3), R.RY(RT), R.RX(1.2), R.S(1.15 / 16)));
+    for (const [k, x, y, z, yaw, s] of [['clown', 3.0, 1.6, 5.0, RT, 2], ['blue_tang', 4.4, 1.9, 5.6, RT + .2, 1.8], ['emperor_angel', 6.6, 2.0, 3.6, LT, 1.8], ['yellow_tang', 7.2, 2.7, 4.8, LT + .2, 1.7], ['golden', 5.4, 1.4, 4.9, RT, 1.9], ['mandarin', 0.6, 1.5, 3.6, RT, 2.2], ['seahorse', 0.6, 1.8, 5.2, RT, 2.2], ['puffer', 6.0, 3.8, 4.4, LT, 1.7], ['lionfish', 1.2, 4.3, 1.2, RT, 1.6], ['butterfly', 7.4, 4.0, 3.4, LT - .3, 1.8], ['parrot', 0.9, 2.7, 4.2, RT - .2, 1.4], ['picasso', 4.6, 3.9, 5.0, RT + .3, 1.6]]) put(S, SE.fishModel(k), x, y, z, yaw, s);
+    for (let i = 0; i < 6; i++) put(S, SE.fishModel('chromis'), 5.0 + i * .34, 5.0 + (i % 2) * .3, 3.0 - i * .25, RT + .2, 1.4);
+    return {
+      zoom: 1.18, fitPts: [[0, 0, 0], [8, 0, 0], [0, 0, 6], [8, 0, 6], [0, -2, 6], [8, -2, 6], [0, 5.2, 0], [8, 5.4, 0], [4.6, 5.8, 5]],
+      bg: sky('#0a5a8a', '#06243e'),
+      post: (c, W, H, S) => {
+        tint(c, W, H, 'rgba(20,90,160,.14)');
+        for (const [x, y, z, r, col] of [[1.7, 1.7, 4.6, .13, 'rgba(255,210,80,.55)'], [6.4, 1.35, 5.0, .07, 'rgba(200,240,255,.6)'], [5.6, 2.8, 1.3, .08, 'rgba(255,250,200,.5)'], [7.3, 3.6, 2.8, .09, 'rgba(255,120,220,.45)'], [5.4, 1.4, 4.9, .06, 'rgba(255,200,60,.5)']]) { const p = S.project(x, y, z); glow(c, p[0], p[1], W * r, col); }
+        c.globalAlpha = .12; c.fillStyle = '#bff'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(W * (0.1 + i * 0.2), 0); c.lineTo(W * (0.16 + i * 0.2), 0); c.lineTo(W * (0.05 + i * 0.22), H); c.lineTo(W * (0.0 + i * 0.22), H); c.fill(); } c.globalAlpha = 1;
+        particles(c, W, H, 'bub', 22, ['rgba(255,255,255,.55)'], W * 0.4, H * 0.35, W * 0.38, W * 0.01);
+      }
+    };
   };
   SC.otherArmor = (S) => {
     S.box(0, -1, 0, 9, 1, 5, 'stone_brick'); S.box(0, 0, 0, 9, 4, .5, 'stone_brick');

@@ -65,6 +65,7 @@
     boots: set => { for (const [a, b] of [[1, 6], [9, 14]]) for (let j = 5; j <= 13; j++) for (let i = a; i <= b; i++) { if (j < 11 && i < b - 3) continue; set(i, j, 1); } set(4, 6, 3); set(12, 6, 3); }
   };
   OR.ITEM_KEYS = Object.keys(ITEM);
+  OR.pix = { raster, line, poly, frame, handle, ITEM }; // для других модов (подводный мир)
   const iconCache = {};
   OR.icon = (k, it) => iconCache[k + it] || (iconCache[k + it] = raster(set => ITEM[it](set), GEMS[k].c));
 
