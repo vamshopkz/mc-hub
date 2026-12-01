@@ -248,9 +248,10 @@
     let demo = null, raf = 0, unsub = null;
     const w = sheet('<div class="dprev' + (sk ? ' skin' : '') + '"><canvas class="dcv"></canvas>' + (sk ? '<div class="dhint">' + I('rotate', 15) + ' крути пальцем</div>' : '') + '</div><div class="dctl"></div>' +
       '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine || item.aiMine ? ' · мой' : '') + (item.community ? ' · от ' + E(item.by || 'игрока') : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div><button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
-      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21+</span></div>' +
+      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21.80+</span></div>' +
       '<p class="ddesc">' + E(item.desc) + '</p>' +
       (item.feats.length ? '<ul class="dfeats">' + item.feats.map(f => '<li>' + I('sparkle', 13) + E(f) + '</li>').join('') + '</ul>' : '') +
+      (real && item.cat === 'mods' && MC.inv ? '<div class="dinv"></div>' : '') +
       '<div class="dnote' + (real ? ' ok' : '') + '">' + note + '</div>' + howHTML + '<div class="dact"></div>', 'detail', () => { if (demo) demo.stop(); cancelAnimationFrame(raf); if (unsub) unsub(); });
     const cv = $('.dcv', w), dpr = Math.min(2, window.devicePixelRatio || 1);
     const [cw, ch] = previewSize(w, sk ? 0.82 : 0.625);
@@ -283,6 +284,7 @@
       const ph = photos()[item.id];
       setTimeout(() => { try { if (ph) { const im = new Image(); im.onload = () => { const x = cv.getContext('2d'), r = Math.max(cv.width / im.width, cv.height / im.height); x.drawImage(im, (cv.width - im.width * r) / 2, (cv.height - im.height * r) / 2, im.width * r, im.height * r); }; im.src = ph; } else MC.art.draw(cv, item.art, item.id); } catch (e) { console.error(e); } }, 30);
     }
+    if ($('.dinv', w)) MC.inv.mount($('.dinv', w), item);
     $('.shr', w).onclick = () => shareItem(item);
     const act = $('.dact', w);
     const render = () => {

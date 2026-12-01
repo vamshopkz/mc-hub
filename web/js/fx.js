@@ -167,7 +167,7 @@
   // ---------- «живые» блоки слизи и мёда ----------
   FX.blockGeo = { format_version: '1.12.0', 'minecraft:geometry': [{ description: { identifier: 'geometry.mchub_block', texture_width: 16, texture_height: 16, visible_bounds_width: 2, visible_bounds_height: 2, visible_bounds_offset: [0, 0.5, 0] }, bones: [{ name: 'root', pivot: [0, 0, 0], cubes: [{ origin: [-8, 0, -8], size: [16, 16, 16], uv: ['north', 'south', 'east', 'west', 'up', 'down'].reduce((o, k) => (o[k] = { uv: [0, 0], uv_size: [16, 16] }, o), {}) }] }] }] };
   FX.squishAnim = { format_version: '1.8.0', animations: {
-    'animation.mchub.squish': { animation_length: 0.7, bones: { root: { scale: { '0.0': [1, 1, 1], '0.08': [1.3, 0.52, 1.3], '0.22': [0.86, 1.25, 0.86], '0.36': [1.08, 0.9, 1.08], '0.5': [0.97, 1.04, 0.97], '0.7': [1, 1, 1] } } } },
+    'animation.mchub.squish': { animation_length: 0.45, bones: { root: { scale: { '0.0': [1, 1, 1], '0.05': [1.32, 0.5, 1.32], '0.15': [0.85, 1.26, 0.85], '0.27': [1.08, 0.9, 1.08], '0.37': [0.97, 1.04, 0.97], '0.45': [1, 1, 1] } } } },
     'animation.mchub.press': { loop: true, animation_length: 2, bones: { root: { scale: { '0.0': [1.12, 0.78, 1.12], '1.0': [1.15, 0.74, 1.15], '2.0': [1.12, 0.78, 1.12] } } } }
   } };
   FX.blockTex = function (name) { const c = MC.canvas(16, 16); c.getContext('2d').drawImage(MC.tex.get(name), 0, 0); return c; };

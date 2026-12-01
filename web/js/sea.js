@@ -400,7 +400,7 @@
   const ent = (id, comps, groups, events) => { const e = { format_version: '1.16.0', 'minecraft:entity': { description: { identifier: id, is_spawnable: true, is_summonable: true, is_experimental: false }, components: comps } }; if (groups) { e['minecraft:entity'].component_groups = groups; e['minecraft:entity'].events = events; } return J(e); };
   const lootT = list => J({ pools: list.map(([it, a, b]) => ({ rolls: 1, entries: [{ type: 'item', name: it, weight: 1, functions: [{ function: 'set_count', count: { min: a, max: b } }] }] })) });
   const spawnRule = (id, w, herd, extra) => J({ format_version: '1.8.0', 'minecraft:spawn_rules': { description: { identifier: id, population_control: 'water_animal' }, conditions: [Object.assign({ 'minecraft:spawns_underwater': {}, 'minecraft:distance_filter': { min: 12, max: 32 }, 'minecraft:weight': { default: w }, 'minecraft:herd': { min_size: herd[0], max_size: herd[1] }, 'minecraft:biome_filter': { test: 'has_biome_tag', value: 'ocean' } }, extra || {})] } });
-  const client = (id, tex, geos, anims, animate, rc, egg, mat) => J({ format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: id, materials: { default: mat || 'entity_alphatest' }, textures: { default: tex }, geometry: geos, animations: anims, scripts: { animate }, render_controllers: [rc || 'controller.render.default'], spawn_egg: { base_color: egg[0], overlay_color: egg[1] } } } });
+  const client = (id, tex, geos, anims, animate, rc, egg, mat) => J({ format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: id, materials: { default: mat || 'entity_alphatest' }, textures: { default: tex }, geometry: geos, animations: anims, scripts: { animate }, render_controllers: [rc || 'controller.render.default'], spawn_egg: typeof egg === 'string' ? { texture: egg } : { base_color: egg[0], overlay_color: egg[1] } } } });
   const SWIM = (speed, uw) => ({
     'minecraft:breathable': { total_supply: 15, suffocate_time: 0, breathes_air: false, breathes_water: true, generates_bubbles: false },
     'minecraft:navigation.generic': { is_amphibious: false, can_path_over_water: false, can_swim: true, can_walk: false, can_breach: false, can_sink: false },
@@ -419,7 +419,9 @@
 
   // мобы: рыбы (30 видов в одном мобе), акула, медуза, подводная лодка
   function mobsPart() {
-    const bp = {}, rp = {}, lang = [];
+    const bp = {}, rp = {}, lang = [], itex = {};
+    // свои яйца: рыбка, акула, медуза — яйцо в их цветах, лодка — маленькая 3D-лодка
+    const egg = (id, cv) => { const e = MC.eggs.part(id, cv); Object.assign(rp, e.rp); Object.assign(itex, e.itex); return e.name; };
     // рыбы
     const fpal = palette(128), groups = {}, events = {}, rand = [], all = FISH.map((_, i) => 'v' + i), descs = [], geoMap = {};
     FISH.forEach((f, i) => {
@@ -444,7 +446,7 @@
     rp['models/entity/mchub_sea_fish.geo.json'] = geoFile(descs);
     rp['textures/entity/mchub/sea_fish.png'] = MC.canvasPNG(fpal.cv);
     rp['render_controllers/mchub_sea.render_controllers.json'] = J({ format_version: '1.8.0', render_controllers: { 'controller.render.mchub_sea_fish': { arrays: { geometries: { 'Array.geo': FISH.map((_, i) => 'Geometry.f' + i) } }, geometry: 'Array.geo[q.variant]', materials: [{ '*': 'Material.default' }], textures: ['Texture.default'] } } });
-    rp['entity/mchub_sea_fish.entity.json'] = client('mchub:sea_fish', 'textures/entity/mchub/sea_fish', geoMap, { swim: 'animation.mchub_sea.fish' }, ['swim'], 'controller.render.mchub_sea_fish', ['#ff7a1a', '#ffffff']);
+    rp['entity/mchub_sea_fish.entity.json'] = client('mchub:sea_fish', 'textures/entity/mchub/sea_fish', geoMap, { swim: 'animation.mchub_sea.fish' }, ['swim'], 'controller.render.mchub_sea_fish', egg('mchub:sea_fish'));
     bp['recipes/mchub_sea_fish_egg.json'] = shapeless('mchub:sea_fish_egg_recipe', [['minecraft:egg', 1], ['minecraft:cod', 2]], 'mchub:sea_fish_spawn_egg');
     lang.push('entity.mchub:sea_fish.name=Рыбка', 'item.spawn_egg.entity.mchub:sea_fish.name=Рыбка (случайная из 30)');
     // акула
@@ -464,7 +466,7 @@
     bp['spawn_rules/mchub_shark.json'] = spawnRule('mchub:shark', 3, [1, 1], { 'minecraft:difficulty_filter': { min: 'easy', max: 'hard' }, 'minecraft:height_filter': { min: -10, max: 52 } });
     rp['models/entity/mchub_sea_shark.geo.json'] = geoFile([sg.desc]);
     rp['textures/entity/mchub/shark.png'] = MC.canvasPNG(spal.cv);
-    rp['entity/mchub_shark.entity.json'] = client('mchub:shark', 'textures/entity/mchub/shark', { default: 'geometry.mchub_sea_shark' }, { swim: 'animation.mchub_sea.shark' }, ['swim'], null, ['#6a7a8a', '#eef2f6']);
+    rp['entity/mchub_shark.entity.json'] = client('mchub:shark', 'textures/entity/mchub/shark', { default: 'geometry.mchub_sea_shark' }, { swim: 'animation.mchub_sea.shark' }, ['swim'], null, egg('mchub:shark'));
     bp['recipes/mchub_shark_egg.json'] = shapeless('mchub:shark_egg_recipe', [['minecraft:egg', 1], ['mchub:shark_tooth', 2], ['minecraft:cod', 1]], 'mchub:shark_spawn_egg');
     lang.push('entity.mchub:shark.name=Акула', 'item.spawn_egg.entity.mchub:shark.name=Яйцо призыва: Акула');
     // медуза
@@ -479,7 +481,7 @@
     bp['spawn_rules/mchub_jellyfish.json'] = spawnRule('mchub:jellyfish', 5, [2, 4]);
     rp['models/entity/mchub_sea_jelly.geo.json'] = geoFile([jg.desc]);
     rp['textures/entity/mchub/jellyfish.png'] = MC.canvasPNG(jpal.cv);
-    rp['entity/mchub_jellyfish.entity.json'] = client('mchub:jellyfish', 'textures/entity/mchub/jellyfish', { default: 'geometry.mchub_sea_jelly' }, { pulse: 'animation.mchub_sea.jelly' }, ['pulse'], null, ['#ff7ad0', '#c050ff'], 'entity_alphablend');
+    rp['entity/mchub_jellyfish.entity.json'] = client('mchub:jellyfish', 'textures/entity/mchub/jellyfish', { default: 'geometry.mchub_sea_jelly' }, { pulse: 'animation.mchub_sea.jelly' }, ['pulse'], null, egg('mchub:jellyfish'), 'entity_alphablend');
     bp['recipes/mchub_jellyfish_egg.json'] = shapeless('mchub:jellyfish_egg_recipe', [['minecraft:egg', 1], ['minecraft:slime_ball', 1], ['minecraft:glow_ink_sac', 1]], 'mchub:jellyfish_spawn_egg');
     lang.push('entity.mchub:jellyfish.name=Медуза', 'item.spawn_egg.entity.mchub:jellyfish.name=Яйцо призыва: Медуза');
     // подводная лодка
@@ -496,11 +498,11 @@
     });
     rp['models/entity/mchub_sea_sub.geo.json'] = geoFile([ug.desc]);
     rp['textures/entity/mchub/submarine.png'] = MC.canvasPNG(upal.cv);
-    rp['entity/mchub_submarine.entity.json'] = client('mchub:submarine', 'textures/entity/mchub/submarine', { default: 'geometry.mchub_sea_sub' }, { prop: 'animation.mchub_sea.prop' }, ['prop'], null, ['#f5c542', '#2a6bff']);
-    bp['recipes/mchub_submarine.json'] = shapeless('mchub:submarine_recipe', [['minecraft:iron_ingot', 6], ['minecraft:glass', 2], ['minecraft:redstone', 2]], 'mchub:submarine_spawn_egg');
+    rp['entity/mchub_submarine.entity.json'] = client('mchub:submarine', 'textures/entity/mchub/submarine', { default: 'geometry.mchub_sea_sub' }, { prop: 'animation.mchub_sea.prop' }, ['prop'], null, egg('mchub:submarine', MC.eggs.model((m => m.list || m)(subModel()), Math.PI * 0.75)));
+    bp['recipes/mchub_submarine.json'] = shaped('mchub:submarine_recipe', ['IGI', 'IRI', 'III'], { I: { item: 'minecraft:iron_ingot' }, G: { item: 'minecraft:glass' }, R: { item: 'minecraft:redstone' } }, 'mchub:submarine_spawn_egg', 1);
     lang.push('entity.mchub:submarine.name=Подводная лодка', 'item.spawn_egg.entity.mchub:submarine.name=Подводная лодка');
     rp['animations/mchub_sea.animation.json'] = ANIM();
-    return { id: 'sea:mobs', bp, rp, lang };
+    return { id: 'sea:mobs', bp, rp, lang, itex };
   }
 
   // блоки: 4 коралла с силами, сундук с сокровищами, ракушка с жемчугом — все могут стоять в воде
@@ -922,10 +924,26 @@
     'Рыбы: 30 видов — от рыбы-клоуна до рыбы-луны и золотой рыбки. Сделай сачок (4 нитки и палка) и ударь им рыбку — она попадёт в инвентарь и в коллекцию. За каждую новую рыбу — интересный факт о ней, за всех 30 — трезубец, сердце моря и алмазы. Золотая рыбка очень редкая и исполняет желание. Рыбку можно отпустить в воду (нажми ею в воде) или пожарить в печи. ' +
     'Кораллы: 4 цвета, светятся. Рядом с ними под водой розовый лечит, оранжевый даёт воздух, фиолетовый даёт видеть в темноте, бирюзовый — быстро плавать. Крафт: 2 ламинарии + краситель. ' +
     'Сундуки с сокровищами лежат на дне — открой (нажми) и забирай золото, изумруды, алмазы и жемчуг. Ракушка с жемчугом даёт жемчужину, новая вырастает через 5–10 минут. Жемчужина: нажми — минуту дышишь под водой. ' +
-    'Подводная лодка: крафт — 6 железа, 2 стекла, 2 редстоуна. Поставь в воду и садись. Плыви кнопками, смотри вниз — ныряешь, вверх — всплываешь. Внутри дышишь и всё видно, а сонар внизу экрана показывает, где ближайший сундук с сокровищами. Забрать лодку — ударить её 3 раза. ' +
+    'Подводная лодка: крафт — 7 железа, стекло и редстоун (стекло сверху посередине, редстоун в центре). Поставь в воду и садись. Плыви кнопками, смотри вниз — ныряешь, вверх — всплываешь. Внутри дышишь и всё видно, а сонар внизу экрана показывает, где ближайший сундук с сокровищами. Забрать лодку — ударить её 3 раза. ' +
     'Маска аквалангиста (3 железа, 2 стекла, жемчужина): под водой дышишь и видишь. Ласты (2 кожи, 2 ламинарии): плаваешь быстро, как дельфин. Акулий меч (2 зуба акулы и палка): под водой бьёт сильнее. Осторожно: медузы жалят, а акулы нападают на тех, кто в воде. ' +
     'В творческом режиме: рыбы и предметы — «Снаряжение» и «Предметы», кораллы и ракушка — «Природа», яйца лодки, рыбки, акулы и медузы — «Природа» в конце (или поиск «Подводная лодка», «Сачок», «Коралл»).';
   AD.ext = AD.ext || {};
-  AD.ext['m-ocean'] = { parts: () => [engine(), mobsPart(), blocksPart(), itemsPart()].map(p => Object.assign(p, { hello: HELLO })), how: HOW };
+  const INFO = {
+    'mchub:fish_net': 'Сачок: ударь им рыбку в воде — она попадёт в инвентарь и в твою коллекцию (всего 30 видов).',
+    'mchub:pearl': 'Жемчужина из ракушки. Нажми — минуту дышишь под водой.',
+    'mchub:shark_tooth': 'Зуб акулы. Из 2 зубов и палки делается акулий меч.',
+    'mchub:shark_sword': 'Акулий меч: под водой бьёт намного сильнее.',
+    'mchub:scuba_mask': 'Маска аквалангиста: под водой дышишь и хорошо видишь.',
+    'mchub:flippers': 'Ласты: под водой плаваешь быстро, как дельфин.',
+    'mchub:treasure_chest': 'Сундук с сокровищами. На дне моря в нём золото, изумруды, алмазы и жемчуг — нажми, чтобы открыть.',
+    'mchub:giant_clam': 'Ракушка: нажми — получишь жемчужину. Через 5–10 минут вырастет новая.',
+    'mchub:sea_fish_spawn_egg': 'Выпускает случайную рыбку из 30 видов.',
+    'mchub:shark_spawn_egg': 'Акула: нападает на тех, кто в воде. Из неё выпадают зубы.',
+    'mchub:jellyfish_spawn_egg': 'Медуза светится и жалится — не подплывай близко!',
+    'mchub:submarine_spawn_egg': 'Подводная лодка: садись и смотри вниз — ныряет, вверх — всплывает. Сонар ищет сундуки. Ударь 3 раза, чтобы забрать.'
+  };
+  for (const k in CORAL) INFO['mchub:coral_' + k] = CORAL[k].name + ' светится и стоит прямо в воде. Рядом с ним под водой: ' + ({ pink: 'лечение', orange: 'воздух', purple: 'ночное зрение', cyan: 'быстрое плавание' })[k] + '.';
+  for (const f of FISH) INFO['mchub:fish_' + f.k] = f.fact + ' Отпусти в воду (нажми, стоя в воде) или пожарь в печи.';
+  AD.ext['m-ocean'] = { parts: () => [engine(), mobsPart(), blocksPart(), itemsPart()].map(p => Object.assign(p, { hello: HELLO })), how: HOW, info: INFO };
   SEA.hello = HELLO;
 })();

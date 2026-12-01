@@ -18,7 +18,7 @@ git commit -q -m "MC HUB $VER" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anth
 git $CRED push -q "https://github.com/$REPO.git" main
 SITE=$HERE/build/site
 [ -n "$HERE" ] && rm -rf "$HERE/build/site"
-cp -R $HERE/web $SITE
+cp -R $HERE/web $SITE && rm -f $SITE/_*.js
 touch $SITE/.nojekyll
 cd $SITE
 git init -q -b gh-pages

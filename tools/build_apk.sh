@@ -24,7 +24,7 @@ fi
 PASS=$(grep storePassword $PROPS | cut -d= -f2)
 B=$HERE/build/apk
 rm -rf $B && mkdir -p $B/gen $B/classes $B/dex $B/assets
-cp -R $HERE/web $B/assets/www
+cp -R $HERE/web $B/assets/www && rm -f $B/assets/www/_*.js
 # в приложении файлы лежат внутри APK — метки версии ?v=... убираем
 sed -i "" -E "s/\?v=[A-Za-z0-9.]+//g" $B/assets/www/index.html
 $BT/aapt2 compile --dir $HERE/android/res -o $B/res.zip

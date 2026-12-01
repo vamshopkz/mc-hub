@@ -174,6 +174,24 @@
     }]
   });
 
+  // руда — камень, из которого торчат кристаллы; блок самоцвета — огранённый (скошенные рёбра)
+  const FULL = ['north', 'south', 'east', 'west', 'up', 'down'].reduce((o, f) => (o[f] = { uv: [0, 0], uv_size: [16, 16] }, o), {});
+  const gemFaces = n => FACES.reduce((o, f) => (o[f] = { uv: [(n % 4) * 4 + 1, (n >> 2) * 4 + 1], uv_size: [2, 2], material_instance: 'gem' }, o), {});
+  const SPIKES = [[[-5, 16, -4], [3, 4, 3], 0], [[2, 16, 1], [2, 3, 2], 1], [[-2, 5, -10], [3, 3, 2], 0], [[8, 9, -2], [2, 3, 3], 1], [[3, 3, 8], [2, 3, 2], 2], [[-10, 10, 2], [2, 2, 3], 0], [[4, 11, -10], [2, 2, 2], 2], [[8, 3, 4], [2, 2, 2], 0]];
+  const sub = (o, s) => ({ // кусок текстуры 16×16 под грань коробки (чтобы рисунок не растягивался)
+    north: { uv: [8 - o[0] - s[0], 16 - o[1] - s[1]], uv_size: [s[0], s[1]] }, south: { uv: [o[0] + 8, 16 - o[1] - s[1]], uv_size: [s[0], s[1]] },
+    east: { uv: [8 - o[2] - s[2], 16 - o[1] - s[1]], uv_size: [s[2], s[1]] }, west: { uv: [o[2] + 8, 16 - o[1] - s[1]], uv_size: [s[2], s[1]] },
+    up: { uv: [o[0] + 8, o[2] + 8], uv_size: [s[0], s[2]] }, down: { uv: [o[0] + 8, o[2] + 8], uv_size: [s[0], s[2]] }
+  });
+  const shapeGeo = () => ({
+    format_version: '1.12.0',
+    'minecraft:geometry': [
+      { description: { identifier: 'geometry.mchub_o_ore', texture_width: 16, texture_height: 16, visible_bounds_width: 2, visible_bounds_height: 2, visible_bounds_offset: [0, 0.5, 0] }, bones: [{ name: 'b', pivot: [0, 0, 0], cubes: [{ origin: [-8, 0, -8], size: [16, 16, 16], uv: FULL }].concat(SPIKES.map(([o, sz, n]) => ({ origin: o, size: sz, uv: gemFaces(n) }))) }] },
+      { description: { identifier: 'geometry.mchub_o_gemblock', texture_width: 16, texture_height: 16, visible_bounds_width: 2, visible_bounds_height: 2, visible_bounds_offset: [0, 0.5, 0] }, bones: [{ name: 'b', pivot: [0, 0, 0], cubes: [[[-8, 1, -7], [16, 14, 14]], [[-7, 0, -7], [14, 16, 14]], [[-7, 1, -8], [14, 14, 16]], [[-3, 16, -3], [6, 1, 6]], [[-2, 17, -2], [4, 1, 4]]].map(([o, sz]) => ({ origin: o, size: sz, uv: sub(o, sz) })) }] }
+    ]
+  });
+  OR.shapeGeo = shapeGeo;
+
   // ---------- предметы и блоки ----------
   const TOOLS = {
     sword: { n: 'меч', g: 'm', dmg: { ruby: 8, sapphire: 8, amethyst: 7 }, slot: 'sword', tags: ['minecraft:is_sword'], dig: [{ block: 'minecraft:web', speed: 15 }, { block: 'minecraft:bamboo', speed: 10 }], pat: ['#', '#', '/'] },
@@ -214,7 +232,7 @@
       const id = 'mchub:' + (deep ? 'deepslate_' : '') + k + '_ore', tn = 'mchub_o_' + (deep ? 'deep_' : '') + k + '_ore';
       tpng(tn, OR.oreTex(k, deep));
       block(id, (deep ? 'Глубинная ' + adj(k, 'f').toLowerCase() : adj(k, 'f')) + ' руда', tn, {
-        'minecraft:material_instances': { '*': { texture: tn, render_method: 'opaque' } },
+        'minecraft:geometry': 'geometry.mchub_o_ore', 'minecraft:material_instances': { '*': { texture: tn, render_method: 'opaque' }, gem: { texture: 'mchub_o_' + k + '_cr', render_method: 'opaque', ambient_occlusion: false, face_dimming: false } },
         'minecraft:destructible_by_mining': { seconds_to_destroy: deep ? 4.5 : 3 }, 'minecraft:destructible_by_explosion': { explosion_resistance: 3 },
         'minecraft:loot': 'loot_tables/mchub_empty.json', 'minecraft:light_emission': 3, 'minecraft:map_color': G.map,
         'tag:stone': {}, 'tag:minecraft:is_pickaxe_item_destructible': {}
@@ -225,7 +243,7 @@
     const bid = 'mchub:' + k + '_block', btn = 'mchub_o_' + k + '_block';
     tpng(btn, OR.blockTex(k));
     block(bid, 'Блок ' + ({ ruby: 'рубина', sapphire: 'сапфира', amethyst: 'аметиста' })[k], btn, {
-      'minecraft:material_instances': { '*': { texture: btn, render_method: 'opaque' } }, 'minecraft:destructible_by_mining': { seconds_to_destroy: 5 },
+      'minecraft:geometry': 'geometry.mchub_o_gemblock', 'minecraft:material_instances': { '*': { texture: btn, render_method: 'opaque' } }, 'minecraft:destructible_by_mining': { seconds_to_destroy: 5 },
       'minecraft:destructible_by_explosion': { explosion_resistance: 6 }, 'minecraft:light_emission': 5, 'minecraft:map_color': G.map, 'tag:stone': {}, 'tag:metal': {}, 'tag:minecraft:is_pickaxe_item_destructible': {}
     }, 'construction', 'metal');
     bp['recipes/mchub_o_' + k + '_block.json'] = shaped(bid + '_recipe', ['###', '###', '###'], { '#': { item: gem } }, bid, 1);
@@ -493,13 +511,29 @@
       }
     }, 20);
   }
-  const engine = () => ({ id: 'ores:engine', script: body(ORES), particles: ['mchub:sparkle', 'mchub:ember'], bp: { 'loot_tables/mchub_empty.json': J({ pools: [] }) }, rp: { 'models/blocks/mchub_o_crystal.geo.json': J(crystalGeo()) } });
+  const engine = () => ({ id: 'ores:engine', script: body(ORES), particles: ['mchub:sparkle', 'mchub:ember'], bp: { 'loot_tables/mchub_empty.json': J({ pools: [] }) }, rp: { 'models/blocks/mchub_o_crystal.geo.json': J(crystalGeo()), 'models/blocks/mchub_o_shapes.geo.json': J(shapeGeo()) } });
   OR.engine = engine;
   OR.gemPart = gemPart;
 
   const HELLO = 'Новые руды: рубины, сапфиры и аметисты появляются под землёй вокруг тебя. Копай железной киркой или лучше. Светящиеся кристаллы в пещерах показывают, где руда. Всё есть в творческом инвентаре — поиск «Рубин», «Сапфир», «Аметист».';
   const HOW = 'Где найти: руда сама появляется под землёй рядом с тобой — и в новом мире, и в старом. Рубины — ниже высоты 24, сапфиры — ниже 0, аметисты — ниже −16 (в глубинном сланце). В пещерах растут светящиеся кристаллы — под ними всегда руда того же цвета. Копать железной, алмазной или незеритовой киркой. В творческом режиме всё лежит в инвентаре: руда и кристаллы — «Природа», блоки — «Конструкции», инструменты и броня — «Снаряжение», или поиск «Рубин», «Сапфир», «Аметист». Крафт на верстаке как у алмазных вещей: кирка — 3 камня и 2 палки, меч — 2 камня и палка, топор — 3 камня и 2 палки, лопата — камень и 2 палки, шлем — 5, нагрудник — 8, поножи — 7, ботинки — 4 камня; блок — 9 камней; кристалл-лампа — 2 камня и светопыль. Руду, добытую шёлковым касанием, можно переплавить в печи. Силы: рубин — огонь (меч поджигает, кирка сразу плавит железо, золото и медь в слитки, полная броня — огонь и лава не страшны), сапфир — лёд и вода (меч замораживает, кирка копает очень быстро, полная броня — дыхание под водой и скорость), аметист — магия (меч лечит тебя при ударе, кирка — двойная добыча, полная броня — высокий прыжок и ночное зрение). Любой топор из самоцветов рубит дерево целиком, лопата копает 3×3 (присядь — по одному блоку). Встань на блок рубина — сила, сапфира — скорость, аметиста — прыжок и лечение.';
   AD.ext = AD.ext || {};
-  AD.ext['m-ores'] = { parts: () => [engine()].concat(KINDS.map(gemPart)).map(p => Object.assign(p, { hello: HELLO })), how: HOW };
+  // «что делает» — для раздела «Инвентарь» в приложении
+  const INFO = {};
+  const POW = { ruby: { sword: 'поджигает врагов', pickaxe: 'сразу плавит железо, золото и медь в слитки', armor: 'в полном комплекте огонь и лава не страшны', block: 'сила' }, sapphire: { sword: 'замораживает врагов', pickaxe: 'копает очень быстро', armor: 'в полном комплекте — дыхание под водой и скорость', block: 'скорость' }, amethyst: { sword: 'лечит тебя при каждом ударе', pickaxe: 'двойная добыча', armor: 'в полном комплекте — высокий прыжок и ночное зрение', block: 'прыжок и лечение' } };
+  for (const k of KINDS) {
+    const g = GEMS[k].name.toLowerCase(), P = POW[k];
+    INFO['mchub:' + k + '_ore'] = 'Сама появляется под землёй рядом с тобой. Из неё торчат кристаллы. Копай железной киркой или лучше — выпадет ' + g + '.';
+    INFO['mchub:deepslate_' + k + '_ore'] = 'Глубинная руда — глубоко под землёй, в глубинном сланце. Выпадает ' + g + '.';
+    INFO['mchub:' + k + '_block'] = 'Огранённый блок из 9 камней. Встань на него — получишь силу: ' + P.block + '.';
+    INFO['mchub:' + k + '_crystal'] = 'Светящийся кристалл. Растёт в пещерах — под ним всегда руда того же цвета. Можно поставить как лампу.';
+    INFO['mchub:' + k] = 'Самоцвет. Из него делают инструменты, броню и блоки.';
+    INFO['mchub:' + k + '_sword'] = 'Меч сильнее алмазного: ' + P.sword + '.';
+    INFO['mchub:' + k + '_pickaxe'] = 'Кирка: ' + P.pickaxe + '.';
+    INFO['mchub:' + k + '_axe'] = 'Топор рубит дерево целиком (присядь — по одному бревну).';
+    INFO['mchub:' + k + '_shovel'] = 'Лопата копает сразу 3×3 (присядь — по одному блоку).';
+    for (const a of ['helmet', 'chest', 'legs', 'boots', 'chestplate', 'leggings']) INFO['mchub:' + k + '_' + a] = 'Броня крепче алмазной. Сила ' + ({ ruby: 'рубина', sapphire: 'сапфира', amethyst: 'аметиста' })[k] + ': ' + P.armor + '.';
+  }
+  AD.ext['m-ores'] = { parts: () => [engine()].concat(KINDS.map(gemPart)).map(p => Object.assign(p, { hello: HELLO })), how: HOW, info: INFO };
   OR.hello = HELLO;
 })();

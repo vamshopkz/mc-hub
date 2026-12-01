@@ -3,7 +3,7 @@
 // Тексты скриптов пишутся здесь обычными функциями и вставляются в пак как исходный код (в приложении они не выполняются).
 (function () {
   const AD = MC.addons = {};
-  const SV = '1.11.0', UIV = '1.1.0', ENGINE = [1, 21, 0];
+  const SV = '1.19.0', UIV = '1.3.0', ENGINE = [1, 21, 80]; // 1.19.0: нажатие на блоки, вода в блоках, сложность игры
   const J = o => JSON.stringify(o, null, 2);
   const body = fn => { const s = fn.toString(); return s.slice(s.indexOf('{') + 1, s.lastIndexOf('}')).replace(/^\n/, ''); };
 
@@ -34,15 +34,20 @@
       if (s && !g.s) { g.e.push(T); g.e = g.e.filter(t => T - t <= 14); r.n = g.e.length; }
       g.h = s ? g.h + 1 : 0; r.hold = g.h; g.s = s; g.t = T; g.r = r; return r;
     }
-    let RAIN = false;
-    try { world.afterEvents.weatherChange.subscribe(ev => { if (typeof ev.raining === 'boolean') RAIN = ev.raining || !!ev.lightning; else if (ev.newWeather !== undefined) RAIN = !/clear/i.test(String(ev.newWeather)); }); } catch (e) { }
-    const raining = () => { const w = safe(() => world.getDimension('overworld').getWeather()); if (w !== undefined && w !== null) return !/clear/i.test(String(w)); return RAIN; };
+    // погода: в скриптах Minecraft нельзя спросить «идёт ли дождь», поэтому запоминаем каждую смену погоды в мире
+    let RAIN = null;
+    try { world.afterEvents.weatherChange.subscribe(ev => { if (ev.dimension && !/overworld/.test(String(ev.dimension))) return; RAIN = !/clear/i.test(String(ev.newWeather)); safe(() => world.setDynamicProperty('mchub_rain', RAIN)); }); } catch (e) { }
+    const raining = () => { const w = safe(() => world.getDimension('overworld').getWeather()); if (w !== undefined && w !== null) return !/clear/i.test(String(w)); if (RAIN === null) { const v = safe(() => world.getDynamicProperty('mchub_rain')); RAIN = v === true; } return RAIN; };
+    // нажатие на блок (пустой рукой или с предметом); защита от повтора, пока держишь палец
+    const USE_T = new Map();
+    const onUse = fn => { try { world.afterEvents.playerInteractWithBlock.subscribe(ev => { const p = ev.player, b = ev.block; if (!p || !b) return; const k = p.id + b.location.x + ',' + b.location.y + ',' + b.location.z; const t = USE_T.get(k); if (t !== undefined && T - t < 6) return; USE_T.set(k, T); if (USE_T.size > 200) USE_T.clear(); try { fn(p, b, ev); } catch (e) { } }); } catch (e) { } };
     const isNight = () => { const t = safe(() => world.getTimeOfDay(), 6000); return t >= 12800 && t <= 23200; };
     const topAt = (d, x, z, y0) => { for (let y = y0 + 6; y >= y0 - 8; y--) { const b = blockAt(d, x, y, z); if (b && !isAir(b)) return y; } return null; };
     const skyAbove = (d, x, y, z) => { for (let k = 1; k <= 14; k++) { const b = blockAt(d, x, y + k, z); if (b && !isAir(b) && !/leaves|glass/.test(b.typeId)) return false; } return true; };
     const FOGS = {};
     const fogSet = (slot, id, on) => { if (FOGS[slot] && FOGS[slot].on === on) return; FOGS[slot] = { id, on }; run(world.getDimension('overworld'), on ? 'fog @a push ' + id + ' ' + slot : 'fog @a remove ' + slot); };
-    const fogClear = slot => system.runTimeout(() => run(world.getDimension('overworld'), 'fog @a remove ' + slot), 30);
+    // при запуске убираем старый туман прошлой игры, а потом снова ставим, если он нужен сейчас
+    const fogClear = slot => system.runTimeout(() => { run(world.getDimension('overworld'), 'fog @a remove ' + slot); const f = FOGS[slot]; delete FOGS[slot]; if (f && f.on) fogSet(slot, f.id, true); }, 30);
     try { world.afterEvents.playerSpawn.subscribe(ev => { for (const k in FOGS) if (FOGS[k].on) run(ev.player.dimension, 'fog "' + ev.player.name + '" push ' + FOGS[k].id + ' ' + k); }); } catch (e) { }
     try { world.afterEvents.playerSpawn.subscribe(ev => { if (ev.initialSpawn) system.runTimeout(() => say(ev.player, '§d[MC HUB]§r ' + HELLO), 60); }); } catch (e) { }
   }
@@ -246,12 +251,12 @@
   // ================= МОДЫ НА СКРИПТАХ =================
   const MS = {};
   MS.elevator = function () {
-    const EL = 'minecraft:iron_block', S = new Map();
+    const isEl = b => !!b && (b.typeId === 'minecraft:iron_block' || b.typeId === 'mchub:elevator'), S = new Map();
     const free = (d, x, y, z) => isAir(blockAt(d, x, y, z)) && isAir(blockAt(d, x, y + 1, z));
     function move(p, d, x, y, z, dir) {
       for (let k = 2; k <= 48; k++) {
         const yy = y - 1 + dir * k, b = blockAt(d, x, yy, z);
-        if (b && b.typeId === EL && free(d, x, yy + 1, z)) {
+        if (isEl(b) && free(d, x, yy + 1, z)) {
           try { p.teleport({ x: x + 0.5, y: yy + 1, z: z + 0.5 }, { dimension: d, keepVelocity: false }); } catch (e) { return; }
           S.get(p.id).cd = 8; snd(p, 'note.pling', dir > 0 ? 1.4 : 0.8);
           ptc(d, 'minecraft:villager_happy', { x: x + 0.5, y: yy + 1.5, z: z + 0.5 });
@@ -265,7 +270,7 @@
         let s = S.get(p.id); if (!s) S.set(p.id, s = { j: false, k: false, cd: 0 });
         if (s.cd > 0) s.cd--;
         const L = p.location, d = p.dimension, x = Math.floor(L.x), y = Math.floor(L.y), z = Math.floor(L.z);
-        const under = blockAt(d, x, y - 1, z), onEl = under && under.typeId === EL;
+        const under = blockAt(d, x, y - 1, z), onEl = isEl(under);
         const j = p.isJumping === true || safe(() => p.getVelocity().y, 0) > 0.3, k = !!p.isSneaking;
         if (onEl && !s.cd) { if (j && !s.j) move(p, d, x, y, z, 1); else if (k && !s.k) move(p, d, x, y, z, -1); }
         s.j = j; s.k = k;
@@ -273,18 +278,18 @@
     }, 1);
   };
   MS.conveyor = function () {
-    const BELT = 'minecraft:magenta_glazed_terracotta';
+    const isBelt = b => !!b && (b.typeId === 'minecraft:magenta_glazed_terracotta' || b.typeId === 'mchub:conveyor');
     const DIRS = { 2: [0, -1], 3: [0, 1], 4: [-1, 0], 5: [1, 0], north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
     const dirOf = b => DIRS[safe(() => b.permutation.getState('facing_direction'))] || DIRS[safe(() => b.permutation.getState('minecraft:cardinal_direction'))] || DIRS[safe(() => b.permutation.getState('minecraft:facing_direction'))];
     system.runInterval(() => {
       for (const p of players()) {
         const d = p.dimension, L = p.location;
-        const under = blockAt(d, L.x, L.y - 0.5, L.z);
-        if (under && under.typeId === BELT && !p.isSneaking) { const v = dirOf(under); if (v) safe(() => p.applyKnockback(v[0], v[1], 0.28, 0)); }
+        let under = blockAt(d, L.x, L.y - 0.1, L.z); if (!isBelt(under)) under = blockAt(d, L.x, L.y - 0.5, L.z);
+        if (isBelt(under) && !p.isSneaking) { const v = dirOf(under); if (v) safe(() => p.applyKnockback(v[0], v[1], 0.28, 0)); }
         const items = safe(() => d.getEntities({ type: 'minecraft:item', location: L, maxDistance: 32 }), []);
         for (const e of items) {
           const l = e.location, b = blockAt(d, l.x, l.y - 0.3, l.z);
-          if (b && b.typeId === BELT) { const v = dirOf(b); if (v) { try { e.teleport({ x: l.x + v[0] * 0.22, y: l.y, z: l.z + v[1] * 0.22 }); } catch (x) { } } }
+          if (isBelt(b)) { const v = dirOf(b); if (v) { try { e.teleport({ x: l.x + v[0] * 0.22, y: l.y, z: l.z + v[1] * 0.22 }); } catch (x) { } } }
         }
       }
     }, 2);
@@ -693,7 +698,8 @@
       const e = safe(() => d.spawnEntity('mchub:squish_slime', { x: x + 0.5, y, z: z + 0.5 })); if (!e) return;
       try { b.setType('minecraft:barrier'); } catch (er) { safe(() => e.triggerEvent('mchub:despawn')); return; }
       BUSY.set(key, { d, e }); persist();
-      system.runTimeout(() => { BUSY.delete(key); persist(); const bb = blockAt(d, x, y, z); if (bb && bb.typeId === 'minecraft:barrier') safe(() => bb.setType('minecraft:slime')); safe(() => e.triggerEvent('mchub:despawn')); }, 14);
+      // блок слизи прячем совсем ненадолго (0,45 с), чтобы следующий прыжок снова попал на настоящую слизь
+      system.runTimeout(() => { BUSY.delete(key); persist(); const bb = blockAt(d, x, y, z); if (bb && bb.typeId === 'minecraft:barrier') safe(() => bb.setType('minecraft:slime')); safe(() => e.triggerEvent('mchub:despawn')); }, 9);
     }
     system.runInterval(() => {
       for (const p of players()) {
@@ -995,10 +1001,13 @@
     else { const at = makeAtlas(); geoId = 'geometry.mchub_' + key; geoFile = modelGeo('mchub_' + key, m.model(), at); png = MC.canvasPNG(at.cv); }
     const anim = m.geo === 'humanoid' ? { move: 'animation.humanoid.move', look_at_target: 'animation.humanoid.look_at_target.default', bob: 'animation.humanoid.bob' } : m.geo === 'chicken' ? { move: 'animation.chicken.move', general: 'animation.chicken.general', look_at_target: 'animation.common.look_at_target' } : { move: 'animation.quadruped.walk' };
     const animate = m.geo === 'humanoid' ? ['look_at_target', 'move', 'bob'] : m.geo === 'chicken' ? ['general', { move: 'query.modified_move_speed' }, 'look_at_target'] : [{ move: 'query.modified_move_speed' }];
-    rp['entity/mchub_' + key + '.entity.json'] = J({ format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: m.id, materials: { default: m.ghost ? 'entity_alphablend' : 'entity_alphatest' }, textures: { default: 'textures/entity/mchub/' + key }, geometry: { default: geoId }, animations: anim, scripts: { animate }, render_controllers: ['controller.render.default'], spawn_egg: { base_color: m.egg[0], overlay_color: m.egg[1] } } } });
+    // своё яйцо: похожее на моба, а у машин — маленькая 3D-машина
+    const EGP = MC.eggs.part(m.id, m.vehicle && m.model ? MC.eggs.model(m.model()) : MC.eggs.draw(MC.eggs.LOOK[m.id] || { base: m.egg[0], spot: m.egg[1], eyes: '#111111' }));
+    Object.assign(rp, EGP.rp);
+    rp['entity/mchub_' + key + '.entity.json'] = J({ format_version: '1.10.0', 'minecraft:client_entity': { description: { identifier: m.id, materials: { default: m.ghost ? 'entity_alphablend' : 'entity_alphatest' }, textures: { default: 'textures/entity/mchub/' + key }, geometry: { default: geoId }, animations: anim, scripts: { animate }, render_controllers: ['controller.render.default'], spawn_egg: { texture: EGP.name } } } });
     rp['textures/entity/mchub/' + key + '.png'] = png;
     rp['models/entity/' + geoId.replace('geometry.', '') + '.geo.json'] = J(geoFile);
-    return { id: 'mob:' + key, bp, rp, lang: ['entity.' + m.id + '.name=' + m.name, 'item.spawn_egg.entity.' + m.id + '.name=Яйцо призыва: ' + m.name] };
+    return { id: 'mob:' + key, bp, rp, itex: EGP.itex, lang: ['entity.' + m.id + '.name=' + m.name, 'item.spawn_egg.entity.' + m.id + '.name=' + (m.vehicle ? m.name : 'Яйцо призыва: ' + m.name)] };
   }
   AD.mobPart = mobPart;
 
@@ -1074,7 +1083,8 @@
       rp['textures/blocks/' + n + '_heightmap.png'] = MC.canvasPNG(MC.fx.heightmap(n));
       rp['textures/blocks/' + n + '.texture_set.json'] = J({ format_version: '1.16.100', 'minecraft:texture_set': { color: n, metalness_emissive_roughness: /gold_block|iron_block/.test(n) ? [200, 0, 90] : /diamond_block|glass|obsidian/.test(n) ? [0, 0, 60] : [0, 0, 220], heightmap: n + '_heightmap' } });
     }
-    return { id: 'hd', rp, short: 'реализм' };
+    // крошечный скрипт: пак становится «модом + ресурсами» — включается как все (в наборах поведения) и здоровается в чате
+    return { id: 'hd', rp, script: '// HD-текстуры', short: 'реализм' };
   };
   AD.P = P;
 
@@ -1224,10 +1234,12 @@
     const key = 'mchub_ai_' + MC.hash(id + color).toString(36), bid = 'mchub:' + key;
     const c = MC.canvas(16, 16), x = c.getContext('2d'); x.drawImage(MC.tex.get('c:' + color), 0, 0);
     x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 0, 1, 16); x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(0, 15, 16, 1); x.fillRect(15, 0, 1, 16);
-    const comps = { 'minecraft:material_instances': { '*': { texture: key, render_method: 'opaque' } }, 'minecraft:destructible_by_mining': { seconds_to_destroy: 1 }, 'minecraft:destructible_by_explosion': { explosion_resistance: 6 }, 'minecraft:map_color': color };
+    const comps = { 'minecraft:geometry': 'geometry.mchub_ai_block', 'minecraft:material_instances': { '*': { texture: key, render_method: 'opaque' } }, 'minecraft:destructible_by_mining': { seconds_to_destroy: 1 }, 'minecraft:destructible_by_explosion': { explosion_resistance: 6 }, 'minecraft:map_color': color };
     if (light) comps['minecraft:light_emission'] = 15;
-    return { id: 'block:' + key, bp: { ['blocks/' + key + '.json']: J({ format_version: '1.20.80', 'minecraft:block': { description: { identifier: bid, menu_category: { category: 'construction' } }, components: comps } }), ['recipes/' + key + '.json']: J({ format_version: '1.12.0', 'minecraft:recipe_shapeless': { description: { identifier: bid + '_recipe' }, tags: ['crafting_table'], ingredients: [{ item: 'minecraft:cobblestone', count: 1 }, { item: 'minecraft:' + (light ? 'glowstone_dust' : 'clay_ball'), count: 1 }], result: { item: bid, count: 8 } } }) }, rp: { ['textures/blocks/' + key + '.png']: MC.canvasPNG(c) }, terrain: { [key]: { textures: 'textures/blocks/' + key } }, blocks: { [bid]: { sound: 'stone' } }, lang: ['tile.' + bid + '.name=' + name] };
+    return { id: 'block:' + key, bp: { ['blocks/' + key + '.json']: J({ format_version: '1.20.80', 'minecraft:block': { description: { identifier: bid, menu_category: { category: 'construction' } }, components: comps } }), ['recipes/' + key + '.json']: J({ format_version: '1.12.0', 'minecraft:recipe_shapeless': { description: { identifier: bid + '_recipe' }, tags: ['crafting_table'], ingredients: [{ item: 'minecraft:cobblestone', count: 1 }, { item: 'minecraft:' + (light ? 'glowstone_dust' : 'clay_ball'), count: 1 }], result: { item: bid, count: 8 } } }) }, rp: { ['textures/blocks/' + key + '.png']: MC.canvasPNG(c), 'models/blocks/mchub_ai_block.geo.json': AI_BLOCK_GEO }, terrain: { [key]: { textures: 'textures/blocks/' + key } }, blocks: { [bid]: { sound: 'stone' } }, lang: ['tile.' + bid + '.name=' + name] };
   };
+  // блок от ИИ — не простой кубик, а со скошенными рёбрами (как плитка)
+  const AI_BLOCK_GEO = J({ format_version: '1.12.0', 'minecraft:geometry': [{ description: { identifier: 'geometry.mchub_ai_block', texture_width: 16, texture_height: 16, visible_bounds_width: 2, visible_bounds_height: 2, visible_bounds_offset: [0, 0.5, 0] }, bones: [{ name: 'b', pivot: [0, 0, 0], cubes: [[[-8, 1, -7], [16, 14, 14]], [[-7, 0, -7], [14, 16, 14]], [[-7, 1, -8], [14, 14, 16]]].map(([o, sz]) => ({ origin: o, size: sz, uv: { north: { uv: [8 - o[0] - sz[0], 16 - o[1] - sz[1]], uv_size: [sz[0], sz[1]] }, south: { uv: [o[0] + 8, 16 - o[1] - sz[1]], uv_size: [sz[0], sz[1]] }, east: { uv: [8 - o[2] - sz[2], 16 - o[1] - sz[1]], uv_size: [sz[2], sz[1]] }, west: { uv: [o[2] + 8, 16 - o[1] - sz[1]], uv_size: [sz[2], sz[1]] }, up: { uv: [o[0] + 8, o[2] + 8], uv_size: [sz[0], sz[2]] }, down: { uv: [o[0] + 8, o[2] + 8], uv_size: [sz[0], sz[2]] } } })) }] }] });
   AD.how = function (item) {
     if (item.how) return item.how;
     if (item.cat === 'cheats') return CHEAT_HELLO[item.id.slice(2)] || '';
