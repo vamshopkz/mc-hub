@@ -162,6 +162,9 @@
   }
 
   const CAT = { construction: 'Конструкции', equipment: 'Снаряжение', items: 'Предметы', nature: 'Природа' };
+  // группы в творческом инвентаре (раскрываются «+»): наши вещи идут после незеритовых
+  const GROUPS = { helmet: ['Шлемы', 'незеритового шлема'], chestplate: ['Нагрудники', 'незеритового нагрудника'], leggings: ['Поножи', 'незеритовых поножей'], boots: ['Ботинки', 'незеритовых ботинок'], sword: ['Мечи', 'незеритового меча'], axe: ['Топоры', 'незеритового топора'], pickaxe: ['Кирки', 'незеритовой кирки'], shovel: ['Лопаты', 'незеритовой лопаты'], hoe: ['Мотыги', 'незеритовой мотыги'] };
+  const GORDER = Object.keys(GROUPS);
   const CAT_ORDER = ['construction', 'equipment', 'items', 'nature'];
 
   // список всего, что мод добавляет в инвентарь
@@ -193,7 +196,8 @@
         if (cat === 'none') continue;
         const c = I.components || {}, dn = c['minecraft:display_name'];
         let icon = c['minecraft:icon']; if (icon && typeof icon === 'object') icon = icon.textures ? icon.textures.default : icon.texture;
-        const e = { id, kind: 'item', cat, name: (dn && dn.value && !/^item\./.test(dn.value) ? dn.value : P.lang['item.' + id + '.name'] || P.lang[dn && dn.value] || id), info: info[id] || '', icon };
+        const grp = String((I.description.menu_category || {}).group || '').replace(/^minecraft:/, '').replace('itemGroup.name.', '');
+        const e = { id, kind: 'item', cat, group: GROUPS[grp] ? grp : '', name: (dn && dn.value && !/^item\./.test(dn.value) ? dn.value : P.lang['item.' + id + '.name'] || P.lang[dn && dn.value] || id), info: info[id] || '', icon };
         e.draw = async (cv) => { const t = await texByName(P, icon, 'items'); drawFlat(cv, t); };
         list.push(e); byId[id] = e;
       }
@@ -295,7 +299,12 @@
       const n = data.list.length, word = n % 10 === 1 && n % 100 !== 11 ? 'новый предмет' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'новых предмета' : 'новых предметов';
       box.innerHTML = '<div class="inv-h"><b>Инвентарь</b><span class="inv-n">' + n + ' ' + word + '</span></div>' +
         '<p class="inv-sub">Всё это лежит в творческом инвентаре Minecraft (вкладки как здесь) и крафтится на верстаке. Нажми на клеточку — покажу, что это и как сделать.</p>' +
-        '<div class="inv-panel">' + groups.map(([c, es]) => '<div class="inv-tab">' + CAT[c] + '</div><div class="inv-grid">' + es.map(e => slotHTML(e, data.list.indexOf(e))).join('') + '</div>').join('') + '</div>' +
+        '<div class="inv-panel">' + groups.map(([c, es]) => {
+          // внутри вкладки: сначала группы брони и оружия (как в игре), потом остальное
+          const sub = GORDER.map(g => [g, es.filter(e => e.group === g)]).filter(q => q[1].length), rest = es.filter(e => !e.group);
+          return '<div class="inv-tab">' + CAT[c] + '</div>' + sub.map(([g, list]) => '<div class="inv-grp"><b>' + GROUPS[g][0] + '</b><i>+</i><span>после ' + GROUPS[g][1] + '</span></div><div class="inv-grid">' + list.map(e => slotHTML(e, data.list.indexOf(e))).join('') + '</div>').join('') +
+            (rest.length ? (sub.length ? '<div class="inv-grp"><b>Другое</b></div>' : '') + '<div class="inv-grid">' + rest.map(e => slotHTML(e, data.list.indexOf(e))).join('') + '</div>' : '');
+        }).join('') + '</div>' +
         '<div class="inv-info" hidden></div>';
       const slots = [...box.querySelectorAll('.islot')];
       // рисуем по одной, чтобы не тормозить
@@ -304,7 +313,8 @@
       const show = async (e) => {
         slots.forEach(s => s.classList.toggle('on', data.list[+s.dataset.i] === e));
         const kind = e.kind === 'block' ? 'Блок' : e.kind === 'egg' ? 'Яйцо призыва' : 'Предмет';
-        let h = '<div class="ii-top"><div class="ii-big"><canvas></canvas></div><div><div class="ii-kind">' + kind + ' · вкладка «' + CAT[e.cat] + '»</div><h3>' + E(e.name) + '</h3>' + (e.info ? '<p>' + E(e.info) + '</p>' : '') + '</div></div>';
+        const where = e.group ? ' · «' + CAT[e.cat] + '» → «' + GROUPS[e.group][0] + '» (нажми +, после ' + GROUPS[e.group][1] + ')' : ' · вкладка «' + CAT[e.cat] + '»';
+        let h = '<div class="ii-top"><div class="ii-big"><canvas></canvas></div><div><div class="ii-kind">' + kind + where + '</div><h3>' + E(e.name) + '</h3>' + (e.info ? '<p>' + E(e.info) + '</p>' : '') + '</div></div>';
         const recs = (e.recipes || []).slice(0, 2);
         if (recs.length) {
           h += recs.map((r, ri) => {

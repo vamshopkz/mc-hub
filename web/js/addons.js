@@ -1153,7 +1153,31 @@
   const cheatPart = k => ({ id: 'cheat:' + k, script: srcOf(CH[k]), ui: k === 'chest', hello: CHEAT_HELLO[k], short: k });
   AD.cheatPart = cheatPart; AD.CHEATS = CH;
   AD.ext = AD.ext || {}; // моды из других файлов (machines.js): { parts(), how }
-  AD.parts = function (item) {
+  // броня и оружие из модов — в своих группах творческого инвентаря (раскрываются «+», идут после незеритовых)
+  const SLOT_GROUP = { 'slot.armor.head': 'helmet', 'slot.armor.chest': 'chestplate', 'slot.armor.legs': 'leggings', 'slot.armor.feet': 'boots' };
+  const TAG_GROUP = { 'minecraft:is_sword': 'sword', 'minecraft:is_pickaxe': 'pickaxe', 'minecraft:is_axe': 'axe', 'minecraft:is_shovel': 'shovel', 'minecraft:is_hoe': 'hoe' };
+  AD.itemGroupOf = function (I) {
+    const c = I.components || {}, w = c['minecraft:wearable'], tags = (c['minecraft:tags'] && c['minecraft:tags'].tags) || [];
+    if (w && SLOT_GROUP[w.slot]) return SLOT_GROUP[w.slot];
+    for (const t of tags) if (TAG_GROUP[t]) return TAG_GROUP[t];
+    return null;
+  };
+  function groupItems(parts) {
+    for (const p of parts) for (const f in p.bp || {}) {
+      if (!/^items\/.+\.json$/.test(f)) continue;
+      let j; try { j = JSON.parse(p.bp[f]); } catch (e) { continue; }
+      const I = j['minecraft:item']; if (!I || !I.description) continue;
+      const mc = I.description.menu_category = I.description.menu_category || { category: 'equipment' };
+      if (mc.group) continue;
+      const g = AD.itemGroupOf(I); if (!g) continue;
+      const v = String(j.format_version || '1.20.80').split('.').map(Number), newer = v[0] > 1 || (v[0] === 1 && (v[1] > 21 || (v[1] === 21 && v[2] >= 60)));
+      mc.category = 'equipment'; mc.group = (newer ? 'minecraft:' : '') + 'itemGroup.name.' + g; // с формата 1.21.60 группа пишется с «minecraft:»
+      p.bp[f] = J(j);
+    }
+    return parts;
+  }
+  AD.parts = function (item) { return groupItems(partsOf(item) || []); };
+  function partsOf(item) {
     if (item.parts) return item.parts();
     if (AD.ext[item.id]) return AD.ext[item.id].parts();
     if (item.cat === 'cheats') { const k = item.id.slice(2); return CH[k] ? [cheatPart(k)] : []; }
@@ -1165,7 +1189,7 @@
     if (r.fn || r.rp || r.particles) ps.push({ id: 'mod:' + item.id, script: r.fn ? srcOf(r.fn) : null, rp: r.rp ? r.rp() : {}, particles: r.particles || [] });
     ps.forEach(p => p.hello = r.hello);
     return ps;
-  };
+  }
   AD.has = item => !!item && (item.parts || AD.ext[item.id] ? true : item.cat === 'cheats' ? !!CH[item.id.slice(2)] : item.cat === 'shaders' ? !!SHADER_REAL[item.id] : !!MOD_REAL[item.id]);
 
   function manifest(key, name, desc, kind, extra) {
