@@ -62,8 +62,27 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
-        if (state != null) web.restoreState(state);
+        String h = linkHash(getIntent());
+        if (h != null) web.loadUrl("file:///android_asset/www/index.html#" + h);
+        else if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    // ссылка из браузера: mchub://open?h=<что открыть> — мод, сборка или скин, сразу с выбором Minecraft
+    static String linkHash(Intent i) {
+        if (i == null || i.getData() == null) return null;
+        Uri u = i.getData();
+        if (!"mchub".equals(u.getScheme())) return null;
+        String h = u.getQueryParameter("h");
+        return h == null || h.isEmpty() ? null : h;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String h = linkHash(intent);
+        if (h != null && web != null) web.evaluateJavascript("location.hash=" + JSONObject.quote("#" + h) + ";", null);
     }
 
     @Override

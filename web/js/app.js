@@ -334,13 +334,41 @@
   MC.dl.onFinish = d => { const it = app.byId(d.id); if (it) app.toast('Скачано: ' + it.name, { label: 'Открыть', fn: () => openInMC(it) }); };
 
   // ---------- открыть в Minecraft ----------
-  function openInMC(item) {
+  // ссылка, по которой приложение MC HUB откроет этот же мод (или сборку, или скин)
+  function appHash(item) {
+    if (item.build && item.buildItems) return 'b=' + item.buildItems.map(i => i.id).join(',') + '&n=' + encodeURIComponent(item.name);
+    if (item.mine || item.shared) { const png = MC.skins.clone(app.skinOf(item)).toDataURL('image/png').split(',')[1]; return 's=' + b64url(png) + '&n=' + encodeURIComponent(item.name); }
+    if (item.aiMine || item.community || !app.byId(item.id)) return null; // такое есть только в этом браузере — тогда просто файл
+    return 'i=' + encodeURIComponent(item.id);
+  }
+  const isAndroidWeb = !MC.native && /Android/i.test(navigator.userAgent);
+  // браузер на Android: передаём мод в приложение MC HUB — оно покажет все Minecraft на телефоне и откроет сразу
+  function handOff(item, onFail) {
+    const h = appHash(item); if (!h) return false;
+    const back = MC.SITE + '#' + h + '&noapp=1';
+    const url = 'intent://open?h=' + encodeURIComponent(h + '&open=1') + '#Intent;scheme=mchub;package=com.vamshopkz.mchub;S.browser_fallback_url=' + encodeURIComponent(back) + ';end';
+    let gone = false; const vis = () => { if (document.hidden) gone = true; };
+    document.addEventListener('visibilitychange', vis);
+    setTimeout(() => { document.removeEventListener('visibilitychange', vis); if (!gone && onFail && Date.now() - (app.fellBack || 0) > 4000) onFail(); }, 2600);
+    location.href = url;
+    return true;
+  }
+  function openInMC(item, mode) {
     let bimg = ''; if (item.build) { const c = MC.canvas(224, 224); app.drawBuildIcon(c, item.buildItems || []); bimg = c.toDataURL(); }
     const w = sheet('<div class="osheet"><div class="othumb' + (item.cat === 'skins' ? ' skin' : '') + '">' + (item.build ? '<img src="' + bimg + '" alt="">' : '<img data-id="' + E(item.id) + '" alt="">') + '</div><h3>' + E(item.name) + '</h3><p class="muted">' + I('check', 15) + (item.build ? ' Сборка готова: ' + item.buildItems.length + ' шт. в одном паке' : ' Скачано и готово') + '</p><div class="ostage"></div></div>', 'open');
     app.watchImgs(w);
     const st = $('.ostage', w);
     const first = () => {
       st.innerHTML = '<button class="btn grad big go">' + I('cube', 22) + ' ОТКРЫТЬ В MINECRAFT</button>' + (item.cat === 'skins' ? '<button class="btn ghost png">' + I('image', 20) + ' Сохранить картинку скина</button>' : '') + (item.build ? '' : '<div class="row2"><button class="btn ghost shr">' + I('share', 18) + ' Поделиться</button><button class="btn ghost del">' + I('trash', 18) + ' Удалить</button></div>');
+    };
+    // в браузере нет приложения MC HUB (или оно старое): предлагаем поставить, а пока — скачать файл
+    const noApp = () => {
+      st.innerHTML = '<h4 class="otitle">Открыть в Minecraft</h4><div class="olist">' +
+        '<div class="onone">' + I('info', 18) + ' Браузер не умеет сам выбирать Minecraft — поэтому телефон предлагает Google и другие приложения. Список всех Minecraft на телефоне показывает приложение MC HUB.</div>' +
+        '<button class="oapp apk"><span class="oic orig">' + I('android', 24) + '</span><span class="otx"><b>Поставить приложение MC HUB</b><small>Потом нажми «Открыть в Minecraft» ещё раз — появится список твоих Minecraft</small></span>' + I('back', 18, 'flip') + '</button>' +
+        '<button class="oapp again"><span class="oic orig">' + I('cube', 24) + '</span><span class="otx"><b>Приложение уже есть — открыть в нём</b><small>Если оно старое, сначала обнови</small></span>' + I('back', 18, 'flip') + '</button>' +
+        '<button class="oapp file"><span class="oic other">' + I('download', 24) + '</span><span class="otx"><b>Просто скачать файл</b><small>В «Загрузках» нажми на файл → «Открыть с помощью» → Minecraft</small></span>' + I('back', 18, 'flip') + '</button>' +
+        '</div><button class="btn link backto">' + I('back', 16) + ' Назад</button>';
     };
     const choose = () => {
       let apps = [];
@@ -360,11 +388,14 @@
     };
     st.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.classList.contains('go')) choose();
+      if (b.classList.contains('go')) { if (isAndroidWeb && handOff(item, noApp)) { st.innerHTML = '<div class="onone">' + I('cube', 18) + ' Открываем приложение MC HUB — там выбери свой Minecraft…</div>'; } else choose(); }
       else if (b.classList.contains('backto')) first();
       else if (b.classList.contains('png')) { const r = MC.packs.savePNG(item); app.toast(r === 'error' ? 'Не получилось сохранить' : 'Картинка скина сохранена в «Загрузки»'); }
       else if (b.classList.contains('shr')) shareItem(item);
       else if (b.classList.contains('del')) dialog({ title: 'Удалить из загрузок?', text: E(item.name), yes: 'УДАЛИТЬ', onYes: () => { MC.dl.remove(item.id); app.close(); app.toast('Удалено из загрузок'); } });
+      else if (b.classList.contains('apk')) { openURL(MC.APK); app.toast('Скачивается MC HUB — открой файл и установи'); }
+      else if (b.classList.contains('again')) handOff(item, () => app.toast('Не получилось открыть приложение — обнови MC HUB'));
+      else if (b.classList.contains('file')) { const r = MC.packs.open(item, ''); if (r === 'saved') app.toast('Файл скачан. Открой его и выбери Minecraft'); }
       else if (b.classList.contains('oapp')) {
         const pkg = b.dataset.pkg === 'other' ? '' : b.dataset.pkg;
         const r = MC.packs.open(item, pkg);
@@ -373,7 +404,7 @@
         else app.toast('Открываем в Minecraft…');
       }
     });
-    first();
+    if (mode === 'choose') choose(); else if (mode === 'noapp') noApp(); else first();
   }
   app.openInMC = openInMC;
 
@@ -618,13 +649,21 @@
   function handleLink() {
     const h = location.hash.slice(1); if (!h) return false;
     const p = new URLSearchParams(h); history.replaceState(null, '', location.pathname + location.search);
-    if (p.get('i')) { const it = app.byId(p.get('i')); if (it) { setTab(it.cat); setTimeout(() => openItem(it.id), 60); return true; } return false; }
+    const mode = p.get('open') ? 'choose' : p.get('noapp') ? 'noapp' : null;
+    if (mode === 'noapp') app.fellBack = Date.now();
+    if (p.get('i')) { const it = app.byId(p.get('i')); if (it) { setTab(it.cat); setTimeout(() => { openItem(it.id); if (mode) setTimeout(() => openInMC(it, mode), 120); }, 60); return true; } return false; }
+    if (p.get('b')) {
+      const items = p.get('b').split(',').map(id => app.byId(id)).filter(i => i && MC.packs.real(i)); if (!items.length) return false;
+      const name = (p.get('n') || 'Моя сборка').slice(0, 30);
+      setTimeout(() => { let r; try { r = MC.addons.buildMany(name, items); } catch (er) { app.toast('Не получилось собрать'); return; } openInMC({ id: 'build', name, cat: 'mods', desc: '', feats: [], build: r, buildItems: items }, mode); }, 80);
+      return true;
+    }
     if (p.get('s')) {
       const b = p.get('s').replace(/-/g, '+').replace(/_/g, '/'), img = new Image();
       img.onload = () => {
         const c = MC.canvas(64, 64); c.getContext('2d').drawImage(img, 0, 0);
         app.temp = { id: 'shared-skin', cat: 'skins', name: (p.get('n') || 'Скин друга').slice(0, 40), canvas: c, size: 0.1, dl: 0, shared: true, desc: 'С тобой поделились скином! Сохрани его в «Мои скины» — потом его можно скачать в Minecraft или изменить.', feats: ['Скин от друга', 'Можно сохранить и изменить'], tags: [] };
-        setTab('skins'); openItem('shared-skin');
+        setTab('skins'); openItem('shared-skin'); if (mode) setTimeout(() => openInMC(app.temp, mode), 120);
       };
       img.src = 'data:image/png;base64,' + b; return true;
     }
