@@ -31,7 +31,7 @@
   app.isPublished = id => !!(MC.net && MC.net.items().some(o => o.spec.id === id));
   const photos = () => MC.store.get('photos', {});
   app.items = () => myItems().concat(app.aiItems(), MC.catalog);
-  app.byId = id => app.items().find(i => i.id === id) || (app.temp && app.temp.id === id ? app.temp : null);
+  app.byId = id => app.items().find(i => i.id === id) || (/^gen-/.test(id) ? genById(id) : null) || (app.temp && app.temp.id === id ? app.temp : null);
   const skinCache = new Map();
   app.skinOf = function (item) {
     const key = item.id + '|' + (item.ver || '');
@@ -156,7 +156,7 @@
   function cardHTML(item) {
     const real = item.cat === 'skins' || MC.packs.real(item), inB = buildSet().has(item.id);
     const tagL = item.mine || item.aiMine ? '<span class="cmy">МОЙ</span>' : item.community ? '<span class="cmy by">' + I('user', 11) + E(item.by || 'игрок') + '</span>' : '';
-    const meta = item.mine ? I('edit', 12) + ' мой скин' : item.aiMine ? I('sparkle', 12) + ' создано ИИ' : item.community ? I('sparkle', 12) + ' от игрока' : I('download', 12) + ' ' + MC.fmtCount(item.dl);
+    const meta = item.gen ? I('sparkle', 12) + ' собран по запросу' : item.mine ? I('edit', 12) + ' мой скин' : item.aiMine ? I('sparkle', 12) + ' создано ИИ' : item.community ? I('sparkle', 12) + ' от игрока' : I('download', 12) + ' ' + MC.fmtCount(item.dl);
     return '<div class="card' + (item.cat === 'skins' ? ' skin' : '') + (real ? '' : ' soon') + '" data-id="' + E(item.id) + '"><div class="cimg"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span>' + tagL + (item.cat !== 'skins' ? (real ? '<span class="creal">' + I('check', 12) + 'в игре</span>' : '<span class="creal soon">скоро</span>') : '') + (inB ? '<span class="cinb">' + I('layers', 13) + '</span>' : '') + dlBadge(item) + (item.cat === 'skins' && favSet().has(item.id) ? '<span class="cfav">' + HEART(17) + '</span>' : '') + '</div><div class="ctitle">' + E(item.name) + '</div><div class="cmeta"><span>' + meta + '</span><span>' + MC.fmtMB(item.size) + '</span></div></div>';
   }
   function fillGrid(grid, items, empty, pre) {
@@ -203,10 +203,95 @@
     else if (c === 'mine') list = userSkins().filter(i => !i.community);
     else if (c === 'all') list = userSkins().concat(skinOrder());
     else list = skinOrder().filter(i => (i.cols || []).includes(c));
-    const q = normS(SKS.q).trim();
-    if (q) { const ws = q.split(/\s+/); list = list.filter(i => { const h = normS(i.name + ' ' + (i.tags || []).join(' ')); return ws.every(w => h.includes(w)); }); }
+    const S = skinQuery(SKS.q); SKS.S = S;
+    if (S && (S.words.length || S.cols.length) && c !== 'fav' && c !== 'recent' && c !== 'mine') list = userSkins().concat(skinOrder()); // ищем по всем скинам, а не только в выбранной подборке
+    if (S) {
+      if (S.cols.length) list = skinOrder().filter(i => S.cols.every(x => (i.cols || []).includes(x))); // «летние» — сезон важнее выбранной подборки
+      list = S.gen.concat(skinMatch(list, S.words));
+    }
     return list;
   }
+  // ---------- умный поиск скинов: «новогодние», «летние», «Домер в шапке», «богач», «Мистер Бист» ----------
+  const SQ_STOP = /^(скин|скины|скинов|скина|скину|скинах|скинчик|скинчики|скинчиков|майнкрафт|майнкрафта|майна|minecraft|mcpe|мне|хочу|найди|найти|покажи|показать|все|всё|всех|самые|самый|какие|какой|есть|ли|пж|пожалуйста|плиз|бесплатно|бесплатные|скачать|новые|топ|лучшие|крутые|красивые|для)$/;
+  const SQ_PREP = /^(в|во|с|со|из|на|у|к|от|до|под|над|по|о|об|при|про|за|без|и|а|или)$/;
+  const SQ_COLS = [
+    ['ny', /(^| )(новогодн\S*|нов(ый|ого|ом|ому)? год\S*|рождеств\S*|праздничн\S*)(?= |$)/],
+    ['winter', /(^| )(зимн\S*|зима|зиму|зимой|зимы)(?= |$)/], ['spring', /(^| )(весенн\S*|весна|весну|весной|весны)(?= |$)/],
+    ['summer', /(^| )(летн\S*|лето|летом|лета)(?= |$)/], ['autumn', /(^| )(осенн\S*|осень|осенью|осени)(?= |$)/],
+    ['horror', /(^| )(хоррор\S*|страшн\S*|жутк\S*|ужасн\S*)(?= |$)/], ['fun', /(^| )(смешн\S*|прикольн\S*|ржачн\S*|угарн\S*)(?= |$)/],
+    ['girls', /(^| )(для девочек|девчач\S*|для девчонок|девочковые)(?= |$)/], ['boys', /(^| )(для мальчиков|для пацанов|пацанск\S*)(?= |$)/],
+    ['slime', /(^| )(слизни|слизней|слаймы|слаймов)(?= |$)/], ['mobs', /(^| )(мобы|мобов)(?= |$)/], ['animals', /(^| )(животные|животных|зверушки|звери|зверей)(?= |$)/],
+    ['blog', /(^| )(блогеры|блогеров|ютуберы|ютуберов)(?= |$)/], ['prof', /(^| )(профессии|профессий)(?= |$)/], ['fantasy', /(^| )(фэнтези|фентези|сказочные)(?= |$)/],
+    ['space', /(^| )(космические|космос)(?= |$)/], ['robots', /(^| )(роботы|роботов)(?= |$)/], ['food', /(^| )(еда|съедобные)(?= |$)/], ['sport', /(^| )(спортивные|спорт)(?= |$)/],
+    ['heroes', /(^| )(герои|героев|супергерои|супергероев)(?= |$)/], ['mats', /(^| )(золотые|алмазные)(?= |$)/]
+  ];
+  const stemW = w => w.length <= 3 ? w : ((x => x.length >= 3 ? x : w)(w.replace(/(ами|ями|ого|его|ому|ему|ыми|ими|ых|их|ые|ие|ый|ий|ой|ая|яя|ое|ее|ую|юю|ов|ев|ей|ам|ям|ах|ях|ом|ем|ы|и|а|я|у|ю|е|о|ь)$/, '')));
+  function lev2(a, b) { const m = a.length, n = b.length; let prev = Array.from({ length: n + 1 }, (_, i) => i); for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; } return prev[n]; }
+  function wordHit(tok, w) {
+    if (tok === w || tok.startsWith(w)) return true;
+    const sw = stemW(w); if (sw.length < 3) return false;
+    if (tok.startsWith(sw)) return true;
+    const st = stemW(tok); if (st === sw || (st.length >= 4 && sw.startsWith(st) && sw.length - st.length <= 2)) return true;
+    return sw.length >= 5 && st.length >= 5 && sw.slice(0, 4) === st.slice(0, 4) && lev2(sw.slice(0, 7), st.slice(0, 7)) <= 1;
+  }
+  const tokCache = new Map();
+  const toksOf = i => { let t = tokCache.get(i.id); if (!t) { t = normS(i.name + ' ' + (i.tags || []).join(' ')).split(/[^a-zа-я0-9]+/).filter(Boolean); tokCache.set(i.id, t); } return t; };
+  // сначала скины, где нашлись все слова; если их мало — ещё похожие (где есть главное слово)
+  function skinMatch(list, words) {
+    if (!words.length) return list;
+    const sc = i => { const t = toksOf(i); let n = 0; for (const w of words) if (t.some(x => wordHit(x, w))) n++; return n; };
+    const scored = list.map(i => [sc(i), i]), all = scored.filter(x => x[0] === words.length).map(x => x[1]);
+    if (all.length >= 8 || words.length < 2) return all;
+    const noun = words.find(w => !/(ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|ого|его|ым|им|ых|их)$/.test(w)) || words[0], main = noun.length >= 3 ? [noun] : [];
+    const some = scored.filter(x => x[0] > 0 && x[0] < words.length && main.some(w => toksOf(x[1]).some(t => wordHit(t, w)))).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    return all.concat(some.slice(0, 60));
+  }
+  app.skinMatch = skinMatch;
+  // скины, которых нет в каталоге: ИИ собирает их по запросу («Домер в шапке» → Домер в шапке, ещё цвета и новогодняя)
+  const genCache = new Map();
+  function genById(id) { for (const it of genCache.values()) if (it.id === id) return it; return null; }
+  function genItem(d) {
+    const key = JSON.stringify(d); let it = genCache.get(key); if (it) return it;
+    const ex = MC.ai.skinExplain(d), id = 'gen-' + MC.hash(key).toString(36);
+    const spec = { kind: 'skin', id, name: MC.ai.skinTitle(d) + (d.no ? ' №' + d.no : ''), data: d, explain: ex, desc: 'Этого скина не было — ИИ собрал его по твоему поиску: ' + ex[0].toLowerCase() + ex.slice(1) + '.', feats: ['Собран по запросу', 'Работает в Minecraft', 'Можно изменить в редакторе'] };
+    try { it = MC.ai.build(spec); } catch (e) { console.error('gen skin', e); return null; }
+    it.gen = true; it.genSpec = spec; it.ver = String(MC.hash(key)); it.dl = 0;
+    genCache.set(key, it); if (genCache.size > 400) genCache.delete(genCache.keys().next().value);
+    return it;
+  }
+  const HAT_COLS = { beanie: ['#d62828', '#3a9d3a'], cap: ['#2f5fd8', '#1a1a1a'], bandana: ['#2f5fd8', '#1a1a1a'], scarf: ['#2f5fd8', '#3a9d3a'], headphones: ['#ff6fb5', '#2f5fd8'], cape: ['#2f5fd8', '#1a1a1a'], hat: ['#1a1a1a', '#c62828'] };
+  function genSkins(text) {
+    if (!MC.ai || !MC.ai.skinFrom) return [];
+    let r = null; try { r = MC.ai.skinFrom(text, { noAsk: true }); } catch (e) { console.error(e); }
+    if (!r || !r.data) return [];
+    const d = r.data, b = d.base || {}, P = r.parsed || {};
+    const mods = !!(d.mat || d.tint || (d.acc || []).length || d.wear || d.costume || Object.keys(d.parts || {}).length || d.glowEyes || d.evil || d.bodyFrom);
+    if (!b.look && !mods) return []; // просто «Домер», «зомби» — готовые есть в каталоге
+    if (b.spec && !P.base) return []; // «в шапке» без «кого» — смотрим готовые скины
+    if (b.cat && !P.base && !P.catItem) return [];
+    const out = [d], cl = x => JSON.parse(JSON.stringify(x));
+    if (b.look) { const S = MC.ai.SUBJ_BY[b.look]; for (let i = 1; i < ((S && S.looks) || []).length; i++) { const v = cl(d); v.base = { look: b.look, i }; out.push(v); } }
+    const acc = d.acc || [];
+    for (const a of acc) if (HAT_COLS[a] && !(d.accCol || {})[a]) { for (const c of HAT_COLS[a]) { const v = cl(d); v.accCol = Object.assign({}, v.accCol, { [a]: c }); out.push(v); } if (a === 'beanie') { const v = cl(d); v.acc = v.acc.map(x => x === 'beanie' ? 'santa' : x); out.push(v); } break; }
+    const seen = {}; // одинаковые названия → «№2», «№3»
+    return out.slice(0, 6).map(v => { const t = MC.ai.skinTitle(v), n = seen[t] = (seen[t] || 0) + 1; if (n > 1) v.no = n; return genItem(v); }).filter(Boolean);
+  }
+  const WRE = w => new RegExp('(^|[^a-zа-я0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  let SQ_NAMES = null;
+  function skinQuery(raw) {
+    let t = normS(raw).replace(/[^a-zа-я0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return null;
+    const have = new Set((MC.skinlib ? MC.skinlib.COLLS : []).map(c => c.id)), cols = [];
+    let rest = ' ' + t + ' ';
+    for (const [id, re] of SQ_COLS) if (re.test(rest)) { if (have.has(id) && cols.indexOf(id) < 0) cols.push(id); rest = rest.replace(re, ' '); }
+    const skinWord = /(^| )скин/.test(t);
+    const words = rest.split(' ').filter(w => w && !SQ_STOP.test(w) && !SQ_PREP.test(w));
+    const genText = t.split(' ').filter(w => !SQ_STOP.test(w)).join(' ');
+    let catNames = SQ_NAMES; if (!catNames) { catNames = SQ_NAMES = new Set(skinOrder().map(i => normS(i.name))); }
+    const gen = (words.length ? genSkins(genText) : []).filter(i => !catNames.has(normS(i.name))); // такой скин уже есть готовый — его и покажем
+    return { cols, words, gen, skinWord, text: t };
+  }
+  app.skinQuery = skinQuery;
   function skinChips() {
     const n = id => skinOrder().filter(i => (i.cols || []).includes(id)).length;
     const ch = [['all', 'Все', skinOrder().length + userSkins().length]];
@@ -235,10 +320,10 @@
     let bar = $('.skbar', main);
     if (!bar) {
       bar = document.createElement('div'); bar.className = 'skbar' + (SKS.q ? ' hasq' : '');
-      bar.innerHTML = '<div class="sksearch">' + I('search', 19) + '<input type="search" enterkeyhint="search" autocomplete="off" placeholder="Найти скин: слизень, крипер, принцесса…"><button class="skx" aria-label="Очистить">' + I('close', 16) + '</button></div><div class="skchips"></div>';
+      bar.innerHTML = '<div class="sksearch">' + I('search', 19) + '<input type="search" enterkeyhint="search" autocomplete="off" placeholder="Найти скин: летние, Домер в шапке, богач…"><button class="skx" aria-label="Очистить">' + I('close', 16) + '</button></div><div class="skchips"></div>';
       $('.grid', main).before(bar);
       const inp = $('input', bar); let tm = 0; inp.value = SKS.q;
-      inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { SKS.q = inp.value; bar.classList.toggle('hasq', !!inp.value); skinGrid(true); }, 200); });
+      inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { SKS.q = inp.value; bar.classList.toggle('hasq', !!inp.value); if (inp.value.trim() && !/^(fav|recent|mine)$/.test(SKS.col)) { SKS.col = 'all'; $$('.skc', bar).forEach(x => x.classList.toggle('on', x.dataset.c === 'all')); } skinGrid(true); }, 200); });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
       $('.skx', bar).onclick = () => { inp.value = ''; SKS.q = ''; bar.classList.remove('hasq'); skinGrid(true); };
       $('.skchips', bar).addEventListener('click', e => {
@@ -256,11 +341,13 @@
   function skinGrid(top) {
     const grid = $('.grid', main), bar = skinBar();
     if (!$('.skc.on', bar)) { SKS.col = 'all'; const a = $('.skc[data-c="all"]', bar); if (a) a.classList.add('on'); }
-    const list = skinList(), col = MC.skinlib && MC.skinlib.COLLS.find(c => c.id === SKS.col);
+    const list = skinList(), S = SKS.S, qcol = S && S.cols.length === 1 && !S.words.length ? S.cols[0] : null;
+    const col = MC.skinlib && MC.skinlib.COLLS.find(c => c.id === (qcol || SKS.col));
     let pre = SKS.col === 'all' && !SKS.q ? specialCards('skins') : '';
-    if (col && !SKS.q && list.length > 1) pre += '<div class="skpack"><div class="skpt"><b>Подборка «' + E(col.name) + '»</b><span>' + list.length + ' ' + plural(list.length) + ' — можно поставить все сразу одним паком</span></div><button class="btn grad skpackb">' + I('cube', 18) + (list.length > PACK_MAX ? ' Поставить ' + PACK_MAX + ' лучших' : ' Поставить все') + '</button></div>';
+    if (S && S.gen.length) pre += '<div class="skgen">' + I('sparkle', 15) + '<span>Этих скинов не было — ИИ собрал их по твоему запросу. Нажми и ставь в Minecraft.</span></div>';
+    if (col && (!SKS.q || qcol) && list.length > 1) pre += '<div class="skpack"><div class="skpt"><b>Подборка «' + E(col.name) + '»</b><span>' + list.length + ' ' + plural(list.length) + ' — можно поставить все сразу одним паком</span></div><button class="btn grad skpackb">' + I('cube', 18) + (list.length > PACK_MAX ? ' Поставить ' + PACK_MAX + ' лучших' : ' Поставить все') + '</button></div>';
     pagedFill(grid, list, pre, SKS.col === 'fav' ? 'Нажми на сердечко в карточке скина — он появится здесь' : SKS.q ? 'Такого скина нет — попробуй другое слово' : 'Пока пусто');
-    const pb = $('.skpackb', grid); if (pb) pb.onclick = e => { e.stopPropagation(); askPack(SKS.col); };
+    const pb = $('.skpackb', grid); if (pb) pb.onclick = e => { e.stopPropagation(); askPack(col.id); };
     if (top) { const y = bar.getBoundingClientRect().top + window.scrollY - 120; if (window.scrollY > y) window.scrollTo(0, Math.max(0, y)); }
   }
   // вся подборка одним скин-паком: в Minecraft появится пак «MC HUB: Новый год», из него можно выбрать любой скин
@@ -291,7 +378,7 @@
   }
   (function () {
     const css = document.createElement('style');
-    css.textContent = '.skbar{max-width:1180px;margin:0 auto;padding:2px 16px 10px}.sksearch{display:flex;align-items:center;gap:8px;height:46px;padding:0 6px 0 12px;border-radius:13px;border:1.5px solid var(--line-soft);background:rgba(16,9,30,.72)}.sksearch input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:16px;font-weight:600}.sksearch input::placeholder{color:rgba(255,255,255,.45)}.sksearch input::-webkit-search-cancel-button{display:none}.skx{display:none;width:34px;height:34px;align-items:center;justify-content:center;border-radius:10px;background:rgba(255,255,255,.08)}.skbar.hasq .skx{display:inline-flex}.skchips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.skchips::-webkit-scrollbar{display:none}.skc small{margin-left:3px;opacity:.62;font-size:11px;font-weight:700}.skc .ic{color:#ff5a8a}.skpack{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:linear-gradient(90deg,rgba(139,24,255,.24),rgba(79,80,255,.16))}.skpt{display:flex;flex-direction:column;gap:2px;min-width:0}.skpt b{font-size:16px}.skpt span{font-size:13px;opacity:.78}.skpack .btn{flex:none;min-height:42px;padding:8px 14px;font-size:14px}@media(max-width:430px){.skpack{flex-direction:column;align-items:stretch}}.skmore{grid-column:1/-1;text-align:center;padding:18px 0;opacity:.6;font-weight:700;cursor:pointer}.cfav{position:absolute;top:7px;right:7px;color:#ff4f7a;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));line-height:0}.dhead .fav{color:rgba(255,255,255,.7)}.dhead .fav.on{color:#ff4f7a}.sksim{margin-top:18px}.sksim>b{display:block;font-size:16px;margin-bottom:10px}.skrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.skrow::-webkit-scrollbar{display:none}.sksi{flex:none;width:96px;padding:0;border-radius:12px;overflow:hidden;border:1.5px solid var(--line-soft);background:var(--card);color:#fff;text-align:left}.sksi img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#221a33}.sksi span{display:block;padding:5px 7px 7px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skhow{margin-top:14px;text-align:left;padding:12px 14px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid var(--line-soft)}.skhow ol{margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.5}.main.skins .card.skin .ctitle{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22;min-height:2.44em}';
+    css.textContent = '.skbar{max-width:1180px;margin:0 auto;padding:2px 16px 10px}.ai-prev{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px}.ai-prev img{width:120px;height:150px;border-radius:12px;background:#1a1230}.ai-prev small{color:rgba(255,255,255,.6);font-size:12px}.skgen{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:13px;background:linear-gradient(90deg,rgba(122,63,228,.28),rgba(47,95,216,.2));border:1px solid rgba(180,140,255,.35);color:#e8ddff;font-size:14px;font-weight:600;line-height:1.3}.skgen .ic{flex:none;color:#ffd84a}.sksearch{display:flex;align-items:center;gap:8px;height:46px;padding:0 6px 0 12px;border-radius:13px;border:1.5px solid var(--line-soft);background:rgba(16,9,30,.72)}.sksearch input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:16px;font-weight:600}.sksearch input::placeholder{color:rgba(255,255,255,.45)}.sksearch input::-webkit-search-cancel-button{display:none}.skx{display:none;width:34px;height:34px;align-items:center;justify-content:center;border-radius:10px;background:rgba(255,255,255,.08)}.skbar.hasq .skx{display:inline-flex}.skchips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}.skchips::-webkit-scrollbar{display:none}.skc small{margin-left:3px;opacity:.62;font-size:11px;font-weight:700}.skc .ic{color:#ff5a8a}.skpack{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:linear-gradient(90deg,rgba(139,24,255,.24),rgba(79,80,255,.16))}.skpt{display:flex;flex-direction:column;gap:2px;min-width:0}.skpt b{font-size:16px}.skpt span{font-size:13px;opacity:.78}.skpack .btn{flex:none;min-height:42px;padding:8px 14px;font-size:14px}@media(max-width:430px){.skpack{flex-direction:column;align-items:stretch}}.skmore{grid-column:1/-1;text-align:center;padding:18px 0;opacity:.6;font-weight:700;cursor:pointer}.cfav{position:absolute;top:7px;right:7px;color:#ff4f7a;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));line-height:0}.dhead .fav{color:rgba(255,255,255,.7)}.dhead .fav.on{color:#ff4f7a}.sksim{margin-top:18px}.sksim>b{display:block;font-size:16px;margin-bottom:10px}.skrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.skrow::-webkit-scrollbar{display:none}.sksi{flex:none;width:96px;padding:0;border-radius:12px;overflow:hidden;border:1.5px solid var(--line-soft);background:var(--card);color:#fff;text-align:left}.sksi img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:#221a33}.sksi span{display:block;padding:5px 7px 7px;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.skhow{margin-top:14px;text-align:left;padding:12px 14px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid var(--line-soft)}.skhow ol{margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.5}.main.skins .card.skin .ctitle{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22;min-height:2.44em}';
     document.head.appendChild(css);
   })();
 
@@ -366,15 +453,15 @@
     const item = app.byId(id); if (!item) return;
     const sk = item.cat === 'skins', sh = item.cat === 'shaders';
     const real = MC.packs.real(item);
-    const note = real ? I('check', 16) + ' Работает в Minecraft!' + (item.community ? ' Создал игрок ' + E(item.by || '') + ' с помощью ИИ.' : item.aiMine ? ' Ты создал это с помощью ИИ.' : '') : I('info', 16) + ' Скоро: этот мод ещё делается и пока не работает в Minecraft. Попроси ИИ сделать похожий — «+ Создать с ИИ».';
+    const note = real ? I('check', 16) + ' Работает в Minecraft!' + (item.community ? ' Создал игрок ' + E(item.by || '') + ' с помощью ИИ.' : item.gen ? ' ИИ собрал этот скин по твоему поиску.' : item.aiMine ? ' Ты создал это с помощью ИИ.' : '') : I('info', 16) + ' Скоро: этот мод ещё делается и пока не работает в Minecraft. Попроси ИИ сделать похожий — «+ Создать с ИИ».';
     let how = '';
     if (sk) how = '<li>Нажми «Установить в Minecraft» и выбери свою игру.</li><li>В Minecraft открой «Гардероб» → «Классические скины» → пак «MC HUB: ' + E(item.name) + '».</li><li>Ещё можно нажать «Сохранить картинку скина» и загрузить её в гардеробе.</li>';
     else if (real) how = '<li>Нажми «Скачать», потом «Открыть» → «Открыть в Minecraft».</li><li>В Minecraft открой настройки мира → «Наборы параметров поведения» → «MC HUB: ' + E(item.name) + '» → «Активировать». Включать читы не нужно.</li><li>' + E(MC.addons.how(item)) + '</li>';
     const howHTML = how ? '<div class="dhow"><b>Как включить</b><ol>' + how + '</ol></div>' : '';
     let demo = null, raf = 0, unsub = null;
     const w = sheet('<div class="dprev' + (sk ? ' skin' : '') + '"><canvas class="dcv"></canvas>' + (sk ? '<div class="dhint">' + I('rotate', 15) + ' крути пальцем</div>' : '') + '</div><div class="dctl"></div>' +
-      '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine || item.aiMine ? ' · мой' : '') + (item.community ? ' · от ' + E(item.by || 'игрока') : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div>' + (sk && !item.shared ? '<button class="ibtn fav' + (favSet().has(item.id) ? ' on' : '') + '" aria-label="В избранное">' + HEART(24) + '</button>' : '') + '<button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
-      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21.80+</span></div>' +
+      '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine || item.aiMine ? ' · мой' : '') + (item.community ? ' · от ' + E(item.by || 'игрока') : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div>' + (sk && !item.shared && !item.gen ? '<button class="ibtn fav' + (favSet().has(item.id) ? ' on' : '') + '" aria-label="В избранное">' + HEART(24) + '</button>' : '') + '<button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
+      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community || item.gen ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21.80+</span></div>' +
       '<p class="ddesc">' + E(item.desc) + '</p>' +
       (item.feats.length ? '<ul class="dfeats">' + item.feats.map(f => '<li>' + I('sparkle', 13) + E(f) + '</li>').join('') + '</ul>' : '') +
       (real && item.cat === 'mods' && MC.inv ? '<div class="dinv"></div>' : '') +
@@ -647,13 +734,27 @@
       const q = norm(inp.value.trim());
       let items = app.items().filter(i => filter === 'all' || i.cat === filter);
       if (q) {
-        const words = q.split(/\s+/);
-        items = items.map(i => { const n = norm(i.name), t = norm(i.tags.join(' ')), d = norm(i.desc); let sc = 0; for (const w of words) { if (n.startsWith(w)) sc += 5; else if (n.includes(w)) sc += 3; else if (t.includes(w)) sc += 2; else if (d.includes(w)) sc += 1; else { sc = -1; break; } } return [sc, i]; }).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || b[1].dl - a[1].dl).map(x => x[1]);
-        lab.textContent = items.length ? 'Найдено: ' + items.length : '';
+        // скины ищем умно (сезоны, «Домер в шапке», богач…), остальное — по словам с окончаниями
+        const S = skinQuery(inp.value) || { cols: [], words: [], gen: [], skinWord: false };
+        const CATW = { mods: /^(мод|моды|модов|мода|модик|модики|аддон|аддоны)$/, shaders: /^(шейдер|шейдеры|шейдеров|шейдера)$/, cheats: /^(чит|читы|читов|чита)$/ };
+        const qw = q.replace(/[^a-zа-я0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+        let catQ = null; for (const k in CATW) if (qw.some(w => CATW[k].test(w))) catQ = k;
+        const stems = qw.filter(w => !SQ_STOP.test(w) && !SQ_PREP.test(w) && !(catQ && CATW[catQ].test(w))).map(stemW).filter(w => w.length >= 2);
+        const score = i => { if (!stems.length) return 1; const n = norm(i.name), t = norm((i.tags || []).join(' ')), d = norm(i.desc || ''); let sc = 0; for (const w of stems) { const re = WRE(w); if (n.startsWith(w)) sc += 5; else if (re.test(n)) sc += 3; else if (re.test(t)) sc += 2; else if (re.test(d)) sc += 1; else return -1; } return sc; };
+        if (catQ && filter === 'all') items = items.filter(i => i.cat === catQ);
+        const wantSkins = (filter === 'all' || filter === 'skins') && !catQ;
+        let skins = [], others = [];
+        if (wantSkins) {
+          const base = S.cols.length ? skinOrder().filter(i => S.cols.every(x => (i.cols || []).includes(x))) : items.filter(i => i.cat === 'skins');
+          skins = S.gen.concat(S.cols.length || S.words.length ? skinMatch(base, S.words) : S.skinWord ? base : []);
+        }
+        if (!S.skinWord && (!S.cols.length || catQ) && filter !== 'skins' && (stems.length || catQ)) others = items.filter(i => i.cat !== 'skins').map(i => [score(i), i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || b[1].dl - a[1].dl).map(x => x[1]);
+        items = S.gen.length || S.cols.length || S.skinWord ? skins.concat(others) : others.concat(skins);
+        lab.textContent = items.length ? 'Найдено: ' + items.length + (S.gen.length ? ' — первые ' + S.gen.length + ' ИИ собрал по твоему запросу' : '') : '';
       } else { items = items.slice().sort((a, b) => b.dl - a.dl).slice(0, 12); lab.textContent = 'Популярное'; }
       pagedFill(grid, items, '', 'Ничего не нашли. Попробуй другое слово');
     };
-    inp.oninput = run; run();
+    let tmr = 0; inp.oninput = () => { clearTimeout(tmr); tmr = setTimeout(run, 180); }; run();
     setTimeout(() => inp.focus(), 320);
   }
   app.openSearch = openSearch;
@@ -775,6 +876,9 @@
         typing.remove(); let r;
         try { r = MC.ai.reply(text, ctx); } catch (e) { console.error(e); r = { text: 'Ой, я запутался 😅 Попробуй сказать по-другому.' }; }
         bubble(r.text, 'bot');
+        if (r.offer && r.offer.kind === 'skin') { // покажу, как будет выглядеть, — но ещё не делаю
+          try { const it = MC.ai.build(r.offer), cv = MC.canvas(240, 300); app.drawArt(it, cv); const d = bubble('<div class="ai-prev"><img alt="" src="' + cv.toDataURL('image/jpeg', 0.86) + '"><small>так будет выглядеть</small></div>', 'bot card'); d.classList.add('prev'); } catch (e) { console.error('ai preview', e); }
+        }
         if (r.ask) setChips(r.ask);
         if (r.spec) { r.spec.ts = Date.now(); app.saveAI(r.spec); card(r.spec); setChips(['Сделай другим цветом', 'Добавь ещё…', 'Создать новый ' + w]); }
       }, 500 + Math.random() * 500);

@@ -810,6 +810,14 @@
     [/^(визер\S* скелет\S*|скелет\S* (иссушител|визер)\S*|черн\S* скелет\S*)/, { t: 'subj', s: SUBJ_BY.wither_skeleton }],
     [/^(бел\S*|полярн\S*) медвед\S*/, { t: 'subj', s: SUBJ_BY.polarbear }], [/^(дед\S* мороз\S*|санта клаус\S*|санта|санты|санту)(?= |$)/, { t: 'subj', s: SUBJ_BY.santa }]
   );
+  // новые «кто» из других файлов (ai_people.js): богач, Мистер Бист, няшка… — со своими готовыми скинами (looks)
+  AI.SUBJ = SUBJ; AI.SUBJ_BY = SUBJ_BY;
+  AI.addSubj = function (o, phrases) {
+    const s = S(o.k, o.n, o.g || 'm', o.gen, o.acc || 0, o.re || null, o.opt || {});
+    SUBJ.push(s); SUBJ_BY[s.k] = s;
+    for (const re of phrases || []) PHR.push([re, { t: 'subj', s }]);
+    return s;
+  };
 
   // ---------- похожесть слов (опечатки, голосовой ввод) ----------
   function lev(a, b) {
@@ -974,6 +982,7 @@
     const d = { v: 2, seed, base: null, who: null, mat: P.mat || null, tint: P.tint || null, acc: P.acc.slice(), accCol: Object.assign({}, P.accCol), accMat: Object.assign({}, P.accMat), wear: P.wear || null, wearCol: P.wearCol || null, parts: Object.assign({}, P.parts), glowEyes: P.glowEyes || null, evil: !!P.evil, costume: P.costume || null };
     const B = P.base;
     if (B && B.real) { d.base = { real: B.real }; d.real = B.real; d.who = { n: B.n, g: B.g, gen: B.gen, acc: B.acc, proper: 1, src: 'real' }; }
+    else if (B && B.looks && B.looks.length) { d.base = { look: B.k, i: (P.lookI || 0) % B.looks.length }; d.who = { n: B.n, g: B.g, gen: B.gen, acc: B.acc, proper: B.proper ? 1 : 0, src: 'look' }; }
     else if (B && B.mob && MOBP[B.mob]) { d.base = { mob: B.mob }; d.who = { n: B.n, g: B.g, gen: B.gen, acc: B.acc, proper: B.proper ? 1 : 0, src: 'mob' }; }
     else if (B && (B.catRe || B.costume || B.person)) {
       const re = B.catRe || (B.person ? null : B.re), byId = B.catId && catSkins().find(i => i.id === B.catId), it = byId || (re ? catBest(re, B.n) : null);
@@ -1006,6 +1015,7 @@
     if (b.real && MC.REAL_SKINS && MC.REAL_SKINS[b.real]) I = img(SK.fromPal(MC.REAL_SKINS[b.real]));
     else if (b.cat) { const it = (MC.catalog || []).find(i => i.id === b.cat); I = img(it ? (MC.app && MC.app.skinOf ? MC.app.skinOf(it) : MAKE.call(SK, it.skin)) : MAKE.call(SK, {})); }
     else if (b.mob && MOBP[b.mob]) { const m = paintMob(b.mob, seed); I = m.I; mobEyes = m.eyes; }
+    else if (b.look && SUBJ_BY[b.look] && SUBJ_BY[b.look].looks) { const ls = SUBJ_BY[b.look].looks; I = img(MAKE.call(SK, ls[(b.i || 0) % ls.length])); }
     else I = img(MAKE.call(SK, b.spec || {}));
     let g = I.g;
     // «Домер в костюме крипера»: тело моба, голова — своя
@@ -1072,7 +1082,17 @@
   // ---------- название и объяснение ----------
   const joinRu = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1];
   const lcName = (w, n) => w.proper ? n : n[0].toLowerCase() + n.slice(1);
-  const accPh = (d, a) => { const A = ACCS[a], m = d.accMat && d.accMat[a] && MATS[d.accMat[a]]; return m && A.ins && m.ins ? 'с ' + (A.insG === 'f' ? m.ins.replace(/ым$/, 'ой').replace(/им$/, 'ой') : m.ins) + ' ' + A.ins : A.ph; };
+  const accPh = (d, a) => {
+    const A = ACCS[a], m = d.accMat && d.accMat[a] && MATS[d.accMat[a]];
+    if (m && A.ins && m.ins) return 'с ' + (A.insG === 'f' ? m.ins.replace(/ым$/, 'ой').replace(/им$/, 'ой') : m.ins) + ' ' + A.ins;
+    const cn = d.accCol && d.accCol[a] && AI.colorName(d.accCol[a]);
+    if (cn && /^в [а-яё]+$/.test(A.ph)) { // «в синей шапке», «в чёрной кепке», «в зелёном шарфе», «в розовых наушниках»
+      const n = A.ph.slice(2), soft = /ий$/.test(cn), st = cn.replace(/(ый|ий|ой)$/, '');
+      const end = /(ах|ях)$/.test(n) ? (soft ? 'их' : 'ых') : /(шарфе|шлеме|капюшоне|цилиндре|галстуке|колпаке|плаще)$/.test(n) ? (soft ? 'ем' : 'ом') : (soft ? 'ей' : 'ой');
+      return 'в ' + st + end + ' ' + n;
+    }
+    return A.ph;
+  };
   AI.skinTitle = function (d) {
     const w = d.who || { n: 'Герой', g: 'm' };
     let name = w.n;
@@ -1092,6 +1112,7 @@
     if (d.glowEyes && !(d.acc || []).length) ph.push('со светящимися глазами');
     else if (d.parts && d.parts.eyes && pl(d.parts.eyes)) ph.push('с ' + pl(d.parts.eyes) + ' глазами');
     if (d.parts && d.parts.hair && pl(d.parts.hair) && ph.length < 2) ph.push('с ' + pl(d.parts.hair) + ' волосами');
+    if (d.base && d.base.look && SUBJ_BY[d.base.look]) { const ls = SUBJ_BY[d.base.look].looks || [], lk = ls[(d.base.i || 0) % (ls.length || 1)]; if (lk && lk.t && ls.length > 1 && !(lk.t[0] === '(' && (d.mat || d.tint)) && !(d.wear && /^в /.test(lk.t))) { if (lk.t[0] === '(') name += ' ' + lk.t; else ph.push(lk.t); } }
     if (d.wear && WEARS[d.wear] && !d.bodyFrom) ph.push(WEARS[d.wear].in);
     for (const a of (d.acc || []).slice(0, 2)) if (ACCS[a]) ph.push(accPh(d, a));
     if (ph.length) name += ' ' + joinRu(ph.slice(0, 2));
@@ -1105,7 +1126,7 @@
     const w = d.who || { n: 'Герой', g: 'm', src: 'spec' }, out = [], her = w.g === 'f' ? 'её' : 'его';
     if (w.src === 'real') out.push('взял настоящий скин ' + w.gen + ' пиксель в пиксель');
     else if (w.src === 'cat') out.push('взял скин ' + w.gen + ' из каталога');
-    else if (w.src === 'mob') out.push('нарисовал ' + (w.proper ? w.acc : String(w.acc).toLowerCase()) + ' по пикселям');
+    else if (w.src === 'mob' || w.src === 'look') out.push('нарисовал ' + (w.proper ? w.acc : String(w.acc).toLowerCase()) + ' по пикселям');
     else out.push('нарисовал ' + (w.n === 'Герой' ? 'персонажа' : w.proper ? w.acc : String(w.acc).toLowerCase()) + ' по описанию');
     if (d.bodyFrom && SUBJ_BY[d.bodyFrom]) out.push('одел в костюм ' + SUBJ_BY[d.bodyFrom].gen.toLowerCase());
     if (d.wear && WEARS[d.wear]) out.push('одел в ' + WEARS[d.wear].acc + (d.wearCol && AI.colorName(d.wearCol) ? ' (' + AI.colorName(d.wearCol) + ')' : ''));
@@ -1137,7 +1158,10 @@
   }
   AI.skinFrom = function (text, o) {
     o = o || {};
+    if (AI.seasonWords) text = AI.seasonWords(text); // «летний Домер» → в очках и футболке
     let P = AI.parseSkin(text);
+    // точное название скина из каталога важнее нарисованного «кто»: «Фея цветов» — это готовый скин
+    if (P.base && P.base.looks) { const cp = catPhrase(text); if (cp && !cp.rest) { P = AI.parseSkin(''); P.catItem = cp.it; P.catExact = true; } }
     if (!P.base) { const cp = catPhrase(text); if (cp) { const P2 = AI.parseSkin(cp.rest); if (!P2.base) { P = P2; P.catItem = cp.it; P.catExact = !cp.rest; } } }
     if (!P.base && !P.catItem) {
       const unk = P.unknown.filter(w => w.length >= 3);

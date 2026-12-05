@@ -101,7 +101,7 @@ window.AI_RUN = function (only) {
     if (only && !only.test(phrase)) continue;
     const ctx = {}; let r;
     if (ex.oldSpec) ctx.last = { kind: 'skin', id: 'u-old', name: 'Герой в худи (синий)', src: 'скин в синем худи', data: { skin: '#e8b892', hair: '#4a2a14', top: { style: 'hoodie', color: '#2f5fd8' }, pants: '#2c3e66', extras: [] } };
-    try { for (const q of ex.after || []) MC.ai.reply(q, ctx); r = MC.ai.reply(phrase, ctx); }
+    try { for (const q of ex.after || []) MC.ai.make(q, ctx); r = MC.ai.make(phrase, ctx); }
     catch (e) { res.push({ phrase, ok: false, errs: ['ОШИБКА ' + (e.stack || e)] }); continue; }
     const errs = [], sp = r.spec, d = sp && sp.data, ck = (c, m) => { if (!c) errs.push(m); };
     if (ex.type === 'ask') ck(!sp && r.ask && r.ask.indexOf('Скин') >= 0, 'ожидал вопрос «скин/мод?», а получил ' + (sp ? sp.kind + ' ' + sp.name : r.text));
@@ -152,7 +152,7 @@ window.AI_COLLAGE = function (phrases, name, cols) {
   x.fillStyle = '#17131f'; x.fillRect(0, 0, C.width, C.height);
   phrases.forEach((ph, i) => {
     const ctx = {}; let r = null; const steps = [].concat(ph);
-    for (const q of steps) r = MC.ai.reply(q, ctx);
+    for (const q of steps) r = MC.ai.make(q, ctx);
     const cx = (i % cols) * W, cy = Math.floor(i / cols) * H;
     x.fillStyle = '#231d30'; x.fillRect(cx + 6, cy + 6, W - 12, H - 12);
     if (r && r.spec && r.spec.kind === 'skin') {
@@ -164,4 +164,53 @@ window.AI_COLLAGE = function (phrases, name, cols) {
     const t = '«' + steps.join(' → ') + '»'; x.fillText(t.slice(0, 38), cx + 14, cy + 26); if (t.length > 38) x.fillText(t.slice(38, 76), cx + 14, cy + 44);
   });
   return fetch('http://127.0.0.1:8907/', { method: 'POST', body: name + '|' + C.toDataURL('image/png') }).then(r => r.text());
+};
+// разговор: сначала «делать?», потом делает; вопросы — ответ, а не мод. AI_FLOW() → { pass, total, fails }
+window.AI_FLOW_TESTS = [
+  [['сделай золотого домера'], { offer: /Золотой Домер/, noSpec: 1 }],
+  [['сделай золотого домера', 'да'], { spec: /^Золотой Домер$/ }],
+  [['сделай золотого домера', 'Да, делай'], { spec: /^Золотой Домер$/ }],
+  [['сделай золотого домера', 'нет'], { noSpec: 1, noOffer: 1 }],
+  [['сделай золотого домера', 'сделай синим'], { offer: /Синий Домер/, noSpec: 1 }],
+  [['сделай золотого домера', 'сделай синим', 'да'], { spec: /Синий Домер/ }],
+  [['сделай золотого домера', 'да', 'добавь корону'], { offer: /корон/, noSpec: 1 }],
+  [['сделай золотого домера', 'да', 'добавь корону', 'да'], { spec: /корон/, sameId: 1 }],
+  [['хочу скин крипера в шапке', 'Да, делай'], { spec: /Крипер в шапке/ }],
+  [['домер в шапке'], { offer: /Домер в шапке/ }],
+  [['сделай богача'], { offer: /Богач/ }],
+  [['мистер бист в новогодней шапке', 'да'], { spec: /Мистер Бист.* новогодней шапке/ }],
+  [['няшка'], { offer: /Няшка/ }],
+  [['летний домер', 'да'], { spec: /Домер/ }],
+  [['можешь сделать богача?'], { offer: /Богач/, noSpec: 1 }],
+  [['мод: огромный злой зелёный монстр, который нападает ночью'], { offer: /монстр/i, noSpec: 1 }],
+  [['мод: огромный злой зелёный монстр, который нападает ночью', 'да'], { kind: 'mod' }],
+  [['чит летать и быстро бегать', 'давай'], { kind: 'cheat' }],
+  [['шейдер розовая вода', 'ок'], { kind: 'shader' }],
+  [['что такое крипер?'], { noSpec: 1, noOffer: 1, text: /взрыв/i }],
+  [['как приручить волка'], { noSpec: 1, noOffer: 1, text: /кост/i }],
+  [['привет'], { noSpec: 1, noOffer: 1 }],
+  [['спасибо'], { noSpec: 1, noOffer: 1 }],
+  [['кто такой домер?'], { noSpec: 1, noOffer: 1 }],
+  [['где найти алмазы'], { noSpec: 1, noOffer: 1, text: /-?5[0-9]|ниже/ }],
+  [['как сделать скин домера'], { noSpec: 1, offer: /Домер/ }],
+  [['зомби'], { noSpec: 1, ask: 'Скин' }],
+  [['зомби', 'Скин', 'да'], { spec: /Зомби/ }]
+];
+window.AI_FLOW = function () {
+  const res = [];
+  for (const [steps, ex] of AI_FLOW_TESTS) {
+    const ctx = {}; let r = null, firstId = null, errs = [];
+    try { for (const q of steps) { r = MC.ai.reply(q, ctx); if (r.spec && !firstId) firstId = r.spec.id; } } catch (e) { res.push({ steps, ok: false, errs: ['ОШИБКА ' + (e.stack || e)] }); continue; }
+    const ck = (c, m) => { if (!c) errs.push(m); };
+    if (ex.noSpec) ck(!r.spec, 'сделал без спроса: ' + (r.spec && r.spec.name));
+    if (ex.noOffer) ck(!r.offer, 'предложил: ' + (r.offer && r.offer.name));
+    if (ex.offer) ck(r.offer && ex.offer.test(r.offer.name) && /Делать\?/.test(r.text), 'нет предложения: ' + (r.offer ? r.offer.name : r.text.slice(0, 80)));
+    if (ex.spec) ck(r.spec && ex.spec.test(r.spec.name), 'не сделал: ' + (r.spec ? r.spec.name : r.text.slice(0, 80)));
+    if (ex.kind) ck(r.spec && r.spec.kind === ex.kind, 'тип: ' + (r.spec ? r.spec.kind : r.text.slice(0, 80)));
+    if (ex.sameId) ck(r.spec && r.spec.id === firstId, 'другой id');
+    if (ex.text) ck(ex.text.test(r.text.replace(/<[^>]+>/g, ' ')), 'ответ: ' + r.text.replace(/<[^>]+>/g, ' ').slice(0, 120));
+    if (ex.ask) ck(r.ask && r.ask.indexOf(ex.ask) >= 0, 'нет кнопки ' + ex.ask);
+    res.push({ steps: steps.join(' → '), ok: !errs.length, errs, say: r.text.replace(/<[^>]+>/g, ' ').slice(0, 140) });
+  }
+  return { pass: res.filter(x => x.ok).length, total: res.length, fails: res.filter(x => !x.ok) };
 };

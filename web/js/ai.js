@@ -255,10 +255,11 @@
   };
 
   // ---------- разговор ----------
-  const HELP = 'Просто напиши, что хочешь, — я пойму, это <b>скин</b>, <b>шейдер</b>, <b>мод</b> или <b>чит</b>. Например:<br>• «Золотой Домер в новогодней шапке»<br>• «Крипер в костюме» или «ледяной скелет с алмазным мечом»<br>• «Чит: летать, быстро бегать и искать алмазы»<br>• «Мод: огромный злой зелёный монстр, который нападает ночью и роняет алмазы»<br>• «Шейдер: розовая вода, светлячки и звёзды»<br>Я знаю блогеров (Компот, Домер, Тумка, Лололошка, Нубик), всех главных мобов Minecraft, все скины из каталога, материалы (золото, алмаз, изумруд, незерит, лёд, огонь, лава, радуга, неон, призрак, зомби…) и вещи: шапки, короны, очки, плащи, крылья, мечи.';
+  const HELP = 'Напиши, что хочешь, — я пойму, это <b>скин</b>, <b>шейдер</b>, <b>мод</b> или <b>чит</b>, покажу, что понял, и спрошу «делать?». А ещё можно задать мне вопрос про Minecraft — например, «как приручить волка?». Примеры:<br>• «Золотой Домер в новогодней шапке»<br>• «Крипер в костюме» или «ледяной скелет с алмазным мечом»<br>• «Чит: летать, быстро бегать и искать алмазы»<br>• «Мод: огромный злой зелёный монстр, который нападает ночью и роняет алмазы»<br>• «Шейдер: розовая вода, светлячки и звёзды»<br>Я знаю блогеров (Компот, Домер, Тумка, Лололошка, Нубик), всех главных мобов Minecraft, все скины из каталога, материалы (золото, алмаз, изумруд, незерит, лёд, огонь, лава, радуга, неон, призрак, зомби…) и вещи: шапки, короны, очки, плащи, крылья, мечи.';
   AI.hello = 'Привет! Я ИИ MC HUB 🤖<br>' + HELP;
   const uid = () => 'u-' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-  AI.reply = function (text, ctx) {
+  // сборка по фразе (без вопроса «делать?») — её зовёт AI.reply, когда пора предложить готовый вариант
+  AI.make = function (text, ctx) {
     const t = norm(text); let type = typeOf(t);
     const newColor = firstColor(t);
     // ответ на «кого ты имел в виду?» — подставляем выбранного в первую фразу
@@ -343,6 +344,56 @@
     if (m.kind === 'mob') return [m.hostile ? 'Злой' : m.tame ? 'Приручается' : 'Мирный', m.scale > 1 ? 'Гигантский' : m.scale < 1 ? 'Маленький' : 'Обычного размера', m.fly ? 'Летает' : 'Ходит', m.ride ? 'Можно кататься' : 'Яйцо призыва'];
     if (m.kind === 'furniture') return ['Мебель-блоки', 'Крафт на верстаке', m.tint ? 'Цвет: ' + colorName(m.tint) : 'Классический цвет'];
     return ['Создан ИИ', 'Работает в Minecraft'];
+  };
+  // ---------- разговор: сначала понять, потом спросить «делать?», и только после «да» — сделать ----------
+  const clean = t => norm(t).replace(/[^a-zа-я0-9+ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const YES = /^(да|ага|угу|давай|делай|делаем|конечно|ок|окей|ok|хорошо|го|погнали|поехали|верно|правильно|точно|ес|yes|ну да|да да|да делай|да давай|да сделай|давай делай|делай давай|сделай|сделай его|сделай это|сделай так|создавай|создай|рисуй|давай сделай|ну давай|можно|хочу|да хочу|да конечно|конечно давай|\+)$/;
+  const NO = /^(нет|не|неа|ноу|no|не надо|не нужно|отмена|отменить|отмени|стоп|не делай|не то|не хочу|не так|нет не надо|нет спасибо)$/;
+  const CHANGE = /^(поменять|изменить|поменяй|измени|исправь|исправить|другое|по другому)$/;
+  const KINDW = { skin: 'скин', shader: 'шейдер', mod: 'мод', cheat: 'чит' };
+  AI.YES_CHIPS = ['Да, делай', 'Нет', 'Поменять'];
+  function offerText(sp, edit, from) {
+    const w = KINDW[sp.kind], nm = '<b>' + w + ' «' + MC.esc(sp.name) + '»</b>';
+    let what = '';
+    if (sp.kind === 'skin') what = sp.explain ? MC.esc(sp.explain[0].toLowerCase() + sp.explain.slice(1)) + '.' : '';
+    else if (sp.kind === 'mod') what = MC.esc(sp.how || '');
+    else what = MC.esc((sp.data.labels || []).join(', ')) + '.';
+    const head = edit && from ? 'Понял: поменять «' + MC.esc(from) + '» — получится ' + nm + '.' : 'Я понял так: сделать ' + nm + '.';
+    return head + (what ? '<br>' + cap(what) : '') + '<br><b>Делать?</b>';
+  }
+  function propose(text, ctx, prefix) {
+    const keep = ctx.last, base = ctx.offer ? ctx.offer.spec : keep;
+    if (ctx.offer) ctx.last = ctx.offer.spec; // «сделай синим» — правка того, что сейчас предлагаю
+    const r = AI.make(text, ctx);
+    if (!r.spec) { ctx.last = keep; return prefix ? Object.assign({}, r, { text: prefix + r.text }) : r; }
+    const sp = r.spec, edit = !!(base && sp.id === base.id);
+    ctx.last = keep;
+    ctx.offer = { spec: sp };
+    return { text: (prefix || '') + offerText(sp, edit, edit ? base.name : null), ask: AI.YES_CHIPS, offer: sp };
+  }
+  AI.reply = function (text, ctx) {
+    const t = clean(text), qa = AI.qa;
+    if (ctx.offer) {
+      if (YES.test(t)) { const sp = ctx.offer.spec; ctx.offer = null; ctx.last = sp; return { text: AI.say(sp), spec: sp }; }
+      if (NO.test(t)) { ctx.offer = null; return { text: 'Хорошо, не делаю 👌 Напиши, что сделать по-другому, или задай вопрос.', ask: ['Поменять цвет', 'Другой вариант', 'Что ты умеешь?'] }; }
+      if (CHANGE.test(t)) return { text: 'Что поменять? Напиши, например: «сделай синим», «добавь корону», «без шапки» или «сделай злым».' };
+    } else if (YES.test(t) && ctx.last && /^(да|ок|окей|хорошо|давай|\+)$/.test(t)) return { text: 'Уже готово 🙂 Хочешь что-то поменять или сделать новое? Напиши, что именно.' };
+    if (/друг(им|ой|ого|ую) цвет|в друг(ой|ом) цвет/.test(t) && (ctx.offer || ctx.last)) { // кнопка «Сделай другим цветом»
+      const cs = ['синим', 'красным', 'зелёным', 'фиолетовым', 'розовым', 'бирюзовым', 'оранжевым', 'золотым'];
+      text = 'сделай ' + cs[Math.floor(Math.random() * cs.length)];
+    }
+    const kind = qa && qa.kind ? qa.kind(text, ctx) : null;
+    if (kind === 'question' || kind === 'chat' || kind === 'can') {
+      let a = null; try { a = qa.answer(text, ctx); } catch (e) { console.error('qa', e); }
+      if (a && a.offer) {
+        const pr = propose(a.offer, ctx, (a.text ? a.text + '<br><br>' : ''));
+        if (pr.offer) return pr;
+        if (a.text) return { text: a.text, ask: a.ask };
+      }
+      if (a && a.text) return { text: a.text, ask: a.ask };
+      if (kind === 'can') return propose(text, ctx, 'Да, могу! ');
+    }
+    return propose(text, ctx);
   };
   AI.say = function (spec) {
     const w = { skin: 'скин', shader: 'шейдер', mod: 'мод', cheat: 'чит' }[spec.kind];
