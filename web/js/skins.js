@@ -74,7 +74,9 @@
 
   // Скин по описанию: skin, hair, hairStyle, eyes, top{style,color,color2,logo,logoColor}, pants, shoes, extras[]
   SK.make = function (s) {
-    if (s && s.real && MC.REAL_SKINS && MC.REAL_SKINS[s.real]) return SK.fromPal(MC.REAL_SKINS[s.real]);
+    const L = MC.skinlib;
+    if (s && s.lib && L) { const c = L.make(s); if (c) return c; }
+    if (s && s.real && MC.REAL_SKINS && MC.REAL_SKINS[s.real]) { const c = SK.fromPal(MC.REAL_SKINS[s.real]); return s.mat && L ? L.material(c, s.mat, s.real) : c; }
     const P = new Painter(s.seed || JSON.stringify(s).slice(0, 60));
     const sk = s.skin || '#e8b892';
     const top = Object.assign({ style: 'tshirt', color: '#3a7bd5' }, s.top || {});
@@ -232,7 +234,9 @@
     if (s.patches) for (const [p, f, x, y, c] of s.patches) P.pf(p, f, x, y, c);
     if (ex.has('pandaface')) { for (const [x, y] of [[1, 3], [2, 3], [1, 4], [2, 5], [5, 3], [6, 3], [6, 4], [5, 5]]) P.pf('head', 'front', x, y, '#1a1a1a'); P.pf('head', 'front', 2, 4, '#ffffff'); P.pf('head', 'front', 5, 4, '#ffffff'); P.pf('head', 'front', 3, 5, '#1a1a1a'); P.pf('head', 'front', 4, 5, '#1a1a1a'); }
     if (ex.has('tigerstripes')) { for (const p of SK.BASE) for (const f of SIDES) { const [, , w, h] = SK.rect(p, f); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if ((x + y * 2) % 5 === 0 && P.r() < 0.6) P.pf(p, f, x, y, '#1a1a1a'); } }
-    return P.done();
+    // светотень по граням (свет сверху, тень снизу) и «материал» (золотой, алмазный…) — из skinlib.js
+    const out = P.done(); if (L) L.polish(out);
+    return s.mat && L ? L.material(out, s.mat, JSON.stringify(s).slice(0, 40)) : out;
   };
 
   // ---------- 3D-фигурка из скина ----------
@@ -334,5 +338,7 @@
     } catch (e) { }
     x.putImageData(im, 0, 0); return c;
   };
+  // любой скин → золотой, алмазный, ледяной, огненный, радужный… (список: Object.keys(MC.skinlib.MATS))
+  SK.material = (canvas, kind) => MC.skinlib ? MC.skinlib.material(canvas, kind) : canvas;
   SK.clone = function (src) { const c = MC.canvas(64, 64); c.getContext('2d').drawImage(src, 0, 0); return c; };
 })();

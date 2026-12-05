@@ -409,9 +409,27 @@
     return { bg: DAY() };
   };
   SC.otherPlanes = (S) => {
-    island(S, 5, 4, 'grass', { depth: 1 }); tree(S, 1, 1, 1, 3, 'leaves', 'log', 1);
-    put(S, MOD.plane(), 3, 7, 5, PI / 2 + 0.6, 1.4, R.RZ(.15));
-    return { bg: (c, W, H) => { sky('#4a9cff', '#bfe0ff')(c, W, H); clouds(c, W, H, 'pl', 'rgba(255,255,255,.95)', 6); }, post: (c, W, H) => { clouds(c, W, H, 'pl2', 'rgba(255,255,255,.7)', 3); } };
+    // те же модели, что в паке (planes.js): кукурузник на полосе, спортивный с цветным дымом, лайнер в небе, вышка и ветроуказатель
+    const PM = MC.planes && MC.planes.models, BM = MC.planes && MC.planes.blockModels;
+    island(S, 14, 10, 'grass', { depth: 1, pick: (x, z) => z >= 3 && z <= 5 ? (z === 4 && x % 3 === 1 ? 'c:#e8e8e2' : 'c:#3c3c42') : null });
+    tree(S, 0, 1, 6, 3, 'leaves', 'log', 1); tree(S, 1, 1, 0, 3, 'leaves', 'log', 1);
+    for (let y = 1; y <= 4; y++) S.block(12, y, 0, 'c:#f2f2f2');
+    S.box(11.6, 5, -.4, 1.8, .9, 1.8, 'glass', { alpha: .6 }); S.box(11.5, 5.9, -.5, 2, .15, 2, 'c:#6a6a72');
+    if (PM) {
+      put(S, PM.corn(), 4.2, 1, 4.5, PI / 2 - 0.15, .5);
+      put(S, BM.windsock(), 2.5, 1, 7.5, PI / 2, 1.2); put(S, BM.pump(), 9.5, 1, 1.4, 0, 1.1); put(S, BM.console(), 11.5, 1, 1.6, 0, .9);
+      for (let x = 0; x < 14; x += 3) { put(S, BM.light('#fff6d8'), x + .5, 1, 2.6, 0, 1.4); put(S, BM.light('#fff6d8'), x + .5, 1, 6.4, 0, 1.4); }
+      put(S, PM.sport(), 3, 5.2, 8.6, PI / 2 - 0.45, .42, R.RZ(-.35));
+      put(S, PM.liner(), 10, 8, 3, -PI / 2 + 0.4, .3, R.RZ(.12));
+    }
+    return {
+      pitch: 0.62, bg: (c, W, H) => { sky('#3f8fff', '#cfe8ff')(c, W, H); clouds(c, W, H, 'pl', 'rgba(255,255,255,.95)', 6); },
+      post: (c, W, H, S2) => {
+        const COL = ['255,70,60', '255,160,40', '255,230,60', '80,230,90', '70,140,255', '180,90,255'];
+        for (let i = 0; i < 26; i++) { const t = i / 25, k = .9 + t * 7, p = S2.project(3 - Math.sin(PI / 2 - .45) * k, 5.6 + Math.sin(t * 5) * .3 - t * .5, 8.6 - Math.cos(PI / 2 - .45) * k), r = W * (0.012 + t * 0.03); c.globalAlpha = 0.75 - t * 0.5; c.fillStyle = 'rgb(' + COL[Math.floor(t * 5.99)] + ')'; c.beginPath(); c.arc(p[0], p[1], r, 0, PI * 2); c.fill(); }
+        c.globalAlpha = 1; clouds(c, W, H, 'pl2', 'rgba(255,255,255,.55)', 2);
+      }
+    };
   };
   SC.otherPets = (S) => {
     island(S, 9, 8, 'grass');

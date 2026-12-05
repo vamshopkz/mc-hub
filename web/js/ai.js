@@ -10,7 +10,9 @@
     [/пурпур/, '#a12cff', 'пурпурный'], [/розов/, '#ff6fb5', 'розовый'], [/малин/, '#c2185b', 'малиновый'], [/бордов/, '#7a1020', 'бордовый'], [/черн/, '#1a1a1a', 'чёрный'], [/бел/, '#f2f2f2', 'белый'],
     [/сер(ый|ая|ое|ые|ого|ую|ой|ым)($|[^а-я])|серебр/, '#9aa0a8', 'серый'], [/коричн|шоколад/, '#7a4a24', 'коричневый'], [/бежев/, '#e8d4b0', 'бежевый'], [/неон/, '#39ff8a', 'неоновый']
   ];
-  function colorsIn(t) { const out = []; const words = t.split(/[^a-zа-я0-9-]+/).filter(Boolean); words.forEach((w, i) => { for (const [re, hex, name] of COLORS) if (re.test(w)) { out.push({ i, hex, name, w }); break; } }); return { words, out }; }
+  // цвет ищем с начала слова: «мебель» — не «белый»
+  const COLW = COLORS.map(([re, hex, name]) => [new RegExp('^(?:' + re.source + ')'), hex, name]);
+  function colorsIn(t) { const out = []; const words = t.split(/[^a-zа-я0-9]+/).filter(Boolean); words.forEach((w, i) => { for (const [re, hex, name] of COLW) if (re.test(w)) { out.push({ i, hex, name, w }); break; } }); return { words, out }; }
   // цвет, который стоит рядом с нужным словом (до или после)
   function colorFor(t, nounRe) {
     const { words, out } = colorsIn(t);
@@ -29,16 +31,37 @@
     const out = name.replace(/(красн|оранж|ж[её]лт|золот|салат|кислотн|зел[её]н|бирюз|голуб|син|фиолет|сирен|пурпур|розов|малин|бордов|ч[её]рн|бел|сер|коричн|бежев|неон)[а-яё]*/i, w => { done = true; const r = form(w.slice(-2).toLowerCase()); return w[0] === w[0].toUpperCase() ? cap(r) : r; });
     return done ? out : cap(adjForm(nc, GEND(name))) + ' ' + name.toLowerCase();
   }
+  AI.COLORS = COLW; AI.colorName = colorName; AI.adjForm = adjForm; AI.GEND = GEND; AI.norm = norm;
   function nameFrom(text) { const m = text.match(/(?:назови|назвать|называется|имя|зовут)\s+[«"]?([^«»".,!?\n]{2,24})/i); return m ? cap(m[1].trim()) : null; }
 
   // ---------- тип ----------
   function typeOf(t) {
-    if (/скин|skin|персонаж|внешност/.test(t)) return 'skin';
-    if (/шейдер|shader|графи/.test(t)) return 'shader';
-    if (/(^|[^а-яa-z])чит(ы|ов|а|ик|ом|ик)?($|[^а-я])|cheat/.test(t)) return 'cheat';
-    if (/(^|[^а-яa-z])мод(ы|а|ов|ом|у|ик)?($|[^а-я])|(^|[^a-z])mod|аддон/.test(t)) return 'mod';
+    if (/скин|skin|персонаж|внешност|(^|[^а-я])облик/.test(t)) return 'skin';
+    if (/шейдер|шейдр|шэйдер|шедер|шейдор|shader|графи/.test(t)) return 'shader';
+    if (/(^|[^а-яa-z])чит(ы|ов|а|ик|ом|ик|ер[а-я]*)?($|[^а-я])|cheat/.test(t)) return 'cheat';
+    if (/(^|[^а-яa-z])мод(ы|а|ов|ом|у|ик|ик[а-я]+)?($|[^а-я])|(^|[^a-z])mod|аддон|дополнени/.test(t)) return 'mod';
     return null;
   }
+  // без слов «скин/мод/шейдер/чит»: понимаем по смыслу, а если правда непонятно — спросим
+  AI.guessType = function (t) {
+    const P = AI.parseSkin ? AI.parseSkin(t) : null;
+    const ch = AI.cheatSpec(t), cheat = ch.cheats.length + ch.effects.length + ch.ores.length;
+    const ms = AI.modSpec(t), sh = AI.shaderSpec(t).parts.length, md = ms.kind;
+    if (P && P.base) {
+      const bare = !(P.mat || P.tint || P.acc.length || P.wear || P.costume || Object.keys(P.parts).length || P.glowEyes);
+      if (bare && md === 'mob' && !P.base.real && !(P.base.costume && !P.base.mob && ms.base === 'humanoid')) return null; // «зомби», «кот» — скин или моб? спросим
+      return 'skin';
+    }
+    if (P && (P.wear || (P.acc.length && !md))) return 'skin';
+    if (!cheat && !sh && AI.skinFrom) { // имя скина из каталога: «панда», «тень», «алмазный воин»
+      const r = AI.skinFrom(t, { noAsk: true });
+      if (r.data && r.data.base && r.data.base.cat) return r.parsed && r.parsed.catExact ? 'skin' : md ? null : 'skin';
+    }
+    if (cheat && !sh && !md) return 'cheat';
+    if (sh && !cheat && !md) return 'shader';
+    if (md && !cheat && !sh) return 'mod';
+    return null;
+  };
 
   // ---------- СКИН ----------
   const THEMES = [[/рыцар/, 's-knight', 'Рыцарь'], [/ниндз/, 's-ninja', 'Ниндзя'], [/робот/, 's-robot', 'Робот'], [/пират/, 's-pirate', 'Пират'], [/скелет/, 's-skeleton', 'Скелет'], [/вампир/, 's-vampire', 'Вампир'], [/космонавт|астронавт/, 's-astro', 'Космонавт'], [/супергеро|герой/, 's-hero', 'Супергерой'], [/принцесс/, 's-princess', 'Принцесса'], [/хакер/, 's-hacker', 'Хакер'], [/повар/, 's-chef', 'Повар'], [/футбол/, 's-football', 'Футболист'], [/дед мороз|санта/, 's-santa', 'Дед Мороз'], [/панд/, 's-panda', 'Панда'], [/тигр/, 's-tiger', 'Тигр'], [/(^|[^а-я])кот(ик|а|у|ом|ы|ёнок|енок)?($|[^а-я])|кошк|котён|котен/, 's-kitty', 'Котик'], [/дракон/, 's-dragon', 'Дракон'], [/тень|теневой/, 's-shadow', 'Тень'], [/компот/, 's-kompot', 'Компот'], [/домер/, 's-domer', 'Домер'], [/тумк/, 's-tumka', 'Тумка'], [/лололош/, 's-lololoshka', 'Лололошка'], [/нубик|нуб($|[^а-я])/, 's-nubik', 'Нубик'], [/геймер/, 's-gamer', 'Геймер'], [/алмазн/, 's-diamond', 'Алмазный воин'], [/девочк|девушк/, 's-girl', 'Девочка']];
@@ -94,7 +117,7 @@
     const f = { cheats: [], effects: [], ores: [], labels: [] }; const strong = /очень|супер|сильно|мега|максимал/.test(t);
     for (const [re, k, lb] of CHEATS) if (re.test(t) && f.cheats.indexOf(k) < 0) { if (k === 'fly' && f.cheats.indexOf('jetpack') >= 0) continue; f.cheats.push(k); f.labels.push(lb); }
     for (const [re, e, lb] of EFFECTS) if (re.test(t)) { if (e === 'strength' && /силу? вод/.test(t)) continue; f.effects.push([e, e === 'saturation' ? 2 : 100, strong ? 4 : e === 'jump_boost' ? 3 : 2]); f.labels.push(lb); }
-    if (/найти|ищ|радар|где |показ|стрелк|искать|находить/.test(t)) for (const [re, o, lb] of ORES) if (re.test(t)) { f.ores.push(o); f.labels.push('радар: ' + lb); }
+    if (/найти|ищ|радар|где |показ|стрелк|искать|находить|(^|[^а-я])на (алмаз|золот|желез|изумруд|угол|угл|редстоун|лазурит|мед|незерит)/.test(t)) for (const [re, o, lb] of ORES) if (re.test(t)) { f.ores.push(o); f.labels.push('радар: ' + lb); }
     if (f.ores.length && f.cheats.indexOf('xray') >= 0 && !/рентген/.test(t)) f.cheats.splice(f.cheats.indexOf('xray'), 1);
     return f;
   };
@@ -118,6 +141,9 @@
     const MOB = [[/дракон/, 'dragon'], [/динозавр|тиранозавр|тираннозавр|рекс/, 'trex'], [/длинношей|диплодок|бронтозавр/, 'longneck'], [/собак|(^|[^а-я])п[её]с(ик|а|у|ом)?($|[^а-я])|щен/, 'dog'], [/(^|[^а-я])кот(ик|а|у|ом|ы|ёнок|енок)?($|[^а-я])|кошк|котён|котен/, 'cat'], [/куриц|(^|[^а-я])кур($|[^а-я])|цыпл/, 'chicken'], [/машин|авто|тачк/, 'car']];
     for (const [re, k] of MOB) if (re.test(t)) { s.kind = 'mob'; s.base = k; break; }
     if (!s.kind && /моб|монстр|существ|чудовищ|зомби|призрак|робот|питом|животн|друг|помощник|человечк|житель|страшил|босс|нпс|npc|воин|рыцар|ниндз|пират|скелет|вампир|охотник|злодей/.test(t)) { s.kind = 'mob'; s.base = 'humanoid'; }
+    const skinText = t.replace(/(роня|да[её]т|выпада|дроп|оставля|кида)[а-я]*( [а-я]+){0,3}/g, ' ');
+    const ps = AI.parseSkin ? AI.parseSkin(skinText) : null;
+    if (!s.kind && ps && ps.base && (ps.base.mob || ps.base.real)) { s.kind = 'mob'; s.base = 'humanoid'; }
     if (!s.kind && /туман/.test(t)) s.kind = 'fog';
     if (!s.kind && /блок/.test(t)) s.kind = 'block';
     if (!s.kind) return s;
@@ -132,7 +158,7 @@
     s.night = /ноч/.test(t); s.under = /пещер|шахт|под земл/.test(t);
     s.drops = DROPS.filter(([re]) => re.test(t) && /роня|да[её]т|выпада|дроп|оставля|кида/.test(t)).map(x => x[1]);
     s.color = firstColor(t);
-    if (s.base === 'humanoid') s.skin = AI.skinSpec(t).spec;
+    if (s.base === 'humanoid') { const sd = ps && ps.base && AI.skinFrom ? AI.skinFrom(skinText, { noAsk: true }) : null; s.skin = sd && sd.data ? sd.data : AI.skinSpec(t).spec; }
     return s;
   };
 
@@ -155,7 +181,8 @@
     else if (/ураган|бур[яи]|шторм.{0,6}ветер/.test(t)) add('wind', 'ураган', 'storm');
     else if (/ветер|листь|листв/.test(t)) add('wind', 'листья на ветру', 'calm');
     if (/факел|свет в руке|освещ|фонар/.test(t)) add('torch', 'свет факела');
-    if (/реалист|текстур|hd|четк|подробн/.test(t)) add('hd', 'реалистичные текстуры');
+    if (/реалист|текстур|hd|четк|подробн|(^|[^а-я])тен(и|ей|ями)($|[^а-я])|красив.{0,6}граф/.test(t)) add('hd', 'реалистичные текстуры');
+    if (/(^|[^а-я])неб(о|а|е)($|[^а-я])/.test(t) && !s.parts.some(p => /stars|aurora|sunset/.test(p[0]))) add('stars', 'звёзды');
     if (/слиз/.test(t)) add('slime', 'пружинящая слизь');
     if (/мед(?!лен)|медов/.test(t)) add('honey', 'медовые блоки');
     if (/песок|песчин/.test(t)) add('sand', 'осыпающийся песок');
@@ -228,23 +255,42 @@
   };
 
   // ---------- разговор ----------
-  const HELP = 'Скажи, что создать, и обязательно напиши, это <b>скин</b>, <b>шейдер</b>, <b>мод</b> или <b>чит</b>. Например:<br>• «Скин: ниндзя в синем худи с красными глазами»<br>• «Чит: летать, быстро бегать и искать алмазы»<br>• «Мод: огромный злой зелёный монстр, который нападает ночью и роняет алмазы»<br>• «Шейдер: розовая вода, светлячки и звёзды»';
+  const HELP = 'Просто напиши, что хочешь, — я пойму, это <b>скин</b>, <b>шейдер</b>, <b>мод</b> или <b>чит</b>. Например:<br>• «Золотой Домер в новогодней шапке»<br>• «Крипер в костюме» или «ледяной скелет с алмазным мечом»<br>• «Чит: летать, быстро бегать и искать алмазы»<br>• «Мод: огромный злой зелёный монстр, который нападает ночью и роняет алмазы»<br>• «Шейдер: розовая вода, светлячки и звёзды»<br>Я знаю блогеров (Компот, Домер, Тумка, Лололошка, Нубик), всех главных мобов Minecraft, все скины из каталога, материалы (золото, алмаз, изумруд, незерит, лёд, огонь, лава, радуга, неон, призрак, зомби…) и вещи: шапки, короны, очки, плащи, крылья, мечи.';
   AI.hello = 'Привет! Я ИИ MC HUB 🤖<br>' + HELP;
   const uid = () => 'u-' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
   AI.reply = function (text, ctx) {
     const t = norm(text); let type = typeOf(t);
     const newColor = firstColor(t);
-    const modify = !type && ctx.last && (/добавь|убери|ещё|еще|больше|меньше|быстрее|сильнее|выше|медленнее/.test(t) || (newColor && /сделай|измени|пусть|поменяй|перекрась|теперь|давай/.test(t)) || /^(сделай|перекрась)\s+(его|ее|её|их)?\s*\S+(ым|им|ой|ую|ее|ее)$/.test(t));
+    // ответ на «кого ты имел в виду?» — подставляем выбранного в первую фразу
+    if (ctx.pendingSkin && (!type || type === 'skin')) {
+      const ps = ctx.pendingSkin; ctx.pendingSkin = null;
+      if (!/^(нет|не надо|отмена|никого|не то)/.test(t)) {
+        const merged = ps.rest + ' ' + t.replace(/скин|skin/g, ' ');
+        const r = AI.skinFrom(merged, { noAsk: true });
+        if (r.data && (r.parsed.base || r.data.base.cat)) return skinReply(r, merged, text, ctx, null, nameFrom(text));
+      }
+    }
+    let modify = false;
+    if (!type && ctx.last) {
+      if (ctx.last.kind === 'skin' && AI.isSkinEdit) modify = AI.isSkinEdit(t) || /^(сделай|перекрась|поменяй)\s+(его|ее|её|их)\b/.test(t);
+      else modify = /добавь|убери|ещё|еще|больше|меньше|быстрее|сильнее|выше|медленнее/.test(t) || (newColor && /сделай|измени|пусть|поменяй|перекрась|теперь|давай/.test(t)) || /^(сделай|перекрась)\s+(его|ее|её|их)?\s*\S+(ым|им|ой|ую|ее|ее)$/.test(t);
+    }
     if (!type && modify) type = ctx.last.kind;
-    if (!type) { if (t.length < 3) return { text: 'Напиши, что создать 🙂<br>' + HELP }; ctx.pending = text; return { text: 'Это <b>скин</b>, <b>шейдер</b>, <b>мод</b> или <b>чит</b>? Напиши одно из этих слов — и я сразу сделаю.', ask: ['Скин', 'Шейдер', 'Мод', 'Чит'] }; }
+    if (!type) type = AI.guessType(t);
+    if (!type) { if (t.length < 3) return { text: 'Напиши, что создать 🙂<br>' + HELP }; ctx.pending = text; return { text: 'Это <b>скин</b>, <b>шейдер</b>, <b>мод</b> или <b>чит</b>? Нажми — и я сразу сделаю.', ask: ['Скин', 'Шейдер', 'Мод', 'Чит'] }; }
     let full = t; if (ctx.pending && t.split(/\s+/).length <= 2) { full = norm(ctx.pending) + ' ' + t; ctx.pending = null; }
-    if (modify && ctx.last) full = norm(ctx.last.src) + ' ' + t;
+    ctx.pending = null;
+    if (modify && ctx.last && type !== 'skin') full = norm(ctx.last.src) + ' ' + t;
     const id = modify && ctx.last ? ctx.last.id : uid(), nm = nameFrom(text);
     let spec;
     if (type === 'skin') {
-      const r = modify && ctx.last ? AI.skinSpec(t, ctx.last.data) : AI.skinSpec(full, null);
-      if (modify && ctx.last && !nm) r.title = newColor ? recolorName(ctx.last.name, newColor) : ctx.last.name;
-      spec = { kind: 'skin', id, name: nm || r.title, data: r.spec, desc: 'Скин, который создал ИИ MC HUB по описанию: «' + text.slice(0, 90) + '».', feats: ['Создан ИИ', 'Работает в Minecraft', 'Можно изменить в редакторе'] };
+      let r;
+      if (modify && ctx.last && ctx.last.kind === 'skin') r = AI.skinModify(AI.skinUpgrade(ctx.last.data, ctx.last.name), t);
+      else {
+        r = AI.skinFrom(full.replace(/(^|\s)(скин|skin)(\s|$)/g, ' '));
+        if (r.ask) { ctx.pendingSkin = { rest: r.ask.rest }; return { text: r.ask.text, ask: r.ask.options }; }
+      }
+      return skinReply(r, modify && ctx.last ? norm(ctx.last.src) + ' ' + t : full, text, ctx, modify && ctx.last ? ctx.last.id : null, nm);
     } else if (type === 'cheat') {
       const f = AI.cheatSpec(full);
       if (!f.cheats.length && !f.effects.length && !f.ores.length) return { text: 'Я пока не понял, что должен делать чит 🤔 Напиши, например: «чит: летать», «чит: быстро бегать и высоко прыгать», «чит: искать алмазы и золото», «чит: ходить по воде», «чит: молния»…' };
@@ -256,12 +302,14 @@
       spec = { kind: 'shader', id, name: nm || cap(f.labels.slice(0, 3).join(' + ')), data: f, desc: 'Шейдер от ИИ MC HUB: ' + f.labels.join(', ') + '.', feats: f.labels.map(cap).slice(0, 6) };
     } else {
       const m = AI.modSpec(full);
-      if (modify && newColor) { m.color = newColor; m.tint = m.tint ? newColor : m.tint; if (m.skin) m.skin = AI.skinSpec(t, m.skin).spec; }
-      if (!m.kind) return { text: 'Какой мод сделать? Я умею: нового моба (монстра, робота, собаку, кота, дракона, динозавра, курицу, машину) — любого цвета и размера, злого или доброго; мебель; лифты; конвейеры; ферму; танцы мобов; розыгрыш; конфетти-TNT; магию; мечи; броню; кровавую луну; глаза в темноте; туман; новый цветной или светящийся блок.' };
+      if (modify && newColor) { m.color = newColor; m.tint = m.tint ? newColor : m.tint; if (m.skin) m.skin = m.skin.v === 2 ? AI.skinModify(m.skin, t).data : AI.skinSpec(t, m.skin).spec; }
+      if (!m.kind) return { text: 'Какой мод сделать? Я умею: нового моба (монстра, робота, собаку, кота, дракона, динозавра, курицу, машину, любого моба Minecraft или блогера) — любого цвета и размера, злого или доброго; мебель; лифты; конвейеры; ферму; танцы мобов; розыгрыш; конфетти-TNT; магию; мечи; броню; кровавую луну; глаза в темноте; туман; новый цветной или светящийся блок.' };
       const r = MC.rng(id);
-      const base = { dragon: 'Дракон', trex: 'Динозавр', longneck: 'Длинношей', dog: 'Пёсик', cat: 'Кот', chicken: 'Курица', car: 'Машина', humanoid: m.skin && /робот/.test(full) ? 'Робот' : /призрак/.test(full) ? 'Призрак' : /зомби/.test(full) ? 'Зомби' : m.hostile ? 'Монстр' : 'Помощник' }[m.base] || '';
+      const who = m.skin && m.skin.v === 2 && m.skin.who && m.skin.who.src !== 'spec' ? AI.skinTitle(m.skin) : null;
+      const base = { dragon: 'Дракон', trex: 'Динозавр', longneck: 'Длинношей', dog: 'Пёсик', cat: 'Кот', chicken: 'Курица', car: 'Машина', humanoid: who || (m.skin && /робот/.test(full) ? 'Робот' : /призрак/.test(full) ? 'Призрак' : /зомби/.test(full) ? 'Зомби' : m.hostile ? 'Монстр' : 'Помощник') }[m.base] || '';
       let title = { furniture: 'Мебель', elevator: 'Лифты', conveyor: 'Конвейеры', farm: 'Автоферма', dance: 'Дискотека мобов', fake: 'Розыгрыш с рудой', confetti: 'Конфетти-TNT', magic: 'Магия', swords: 'Легендарные мечи', armor: 'Сила брони', bloodmoon: 'Кровавая луна', eyes: 'Глаза в темноте', fog: 'Туман', block: 'Новый блок', mob: base }[m.kind];
-      if (m.kind === 'mob') { const g = { car: 'f', chicken: 'f' }[m.base] || 'm'; const adj = [m.scale > 1 ? 'гигантский' : m.scale < 1 ? 'маленький' : '', m.hostile ? 'злой' : m.tame ? 'добрый' : '', m.color ? colorName(m.color) : ''].filter(Boolean).map(a => adjForm(a, g)).join(' '); title = cap((adj ? adj + ' ' : '') + base.toLowerCase()); }
+      if (m.kind === 'mob' && who) title = (m.hostile ? 'Злой ' : m.tame ? 'Добрый ' : '') + (m.hostile || m.tame ? who[0].toLowerCase() + who.slice(1) : who);
+      else if (m.kind === 'mob') { const g = { car: 'f', chicken: 'f' }[m.base] || 'm'; const adj = [m.scale > 1 ? 'гигантский' : m.scale < 1 ? 'маленький' : '', m.hostile ? 'злой' : m.tame ? 'добрый' : '', m.color ? colorName(m.color) : ''].filter(Boolean).map(a => adjForm(a, g)).join(' '); title = cap((adj ? adj + ' ' : '') + base.toLowerCase()); }
       if ((m.kind === 'block' || m.kind === 'fog' || m.kind === 'furniture') && (m.color || m.tint)) title += ' (' + colorName(m.color || m.tint) + ')';
       const how = AI.modHow(m);
       spec = { kind: 'mod', id, name: m.name || nm || title || ('Мод ' + pick(r, ['Альфа', 'Бета', 'Гамма'])), data: m, how, desc: 'Мод от ИИ MC HUB по описанию: «' + text.slice(0, 90) + '».', feats: AI.modFeats(m) };
@@ -270,6 +318,16 @@
     ctx.last = spec;
     return { text: AI.say(spec), spec };
   };
+  function skinReply(r, src, text, ctx, keepId, nm) {
+    const id = keepId || uid(), d = r.data, w = d.who || {};
+    const feats = ['Создан ИИ', 'Работает в Minecraft', 'Можно изменить в редакторе'];
+    if (w.src === 'real') feats.unshift('Основа: настоящий скин ' + w.gen); else if (w.src === 'mob') feats.unshift('Основа: ' + w.n + ' из Minecraft'); else if (w.src === 'cat') feats.unshift('Основа: скин ' + w.gen);
+    if (d.mat && AI.MATS[d.mat]) feats.splice(1, 0, 'Материал: ' + AI.MATS[d.mat].m);
+    const spec = { kind: 'skin', id, name: nm || r.title, data: d, explain: r.explain, desc: 'Скин, который создал ИИ MC HUB по описанию: «' + text.slice(0, 90) + '». ' + r.explain + '.', feats: feats.slice(0, 5) };
+    spec.src = src; spec.size = Math.round((0.4 + (MC.hash(id) % 50) / 10) * 10) / 10;
+    ctx.last = spec;
+    return { text: AI.say(spec), spec };
+  }
   AI.modHow = function (m) {
     switch (m.kind) {
       case 'mob': return (m.hostile ? 'Монстр появляется ' + (m.under ? 'в пещерах' : m.night ? 'ночью' : 'ночью') + ' и нападает.' : m.tame ? 'Приручи его, и он будет ходить за тобой.' : 'Он гуляет по миру.') + (m.ride ? ' На нём можно кататься.' : '') + ' В творческом режиме возьми «Яйцо призыва».';
@@ -289,8 +347,9 @@
   AI.say = function (spec) {
     const w = { skin: 'скин', shader: 'шейдер', mod: 'мод', cheat: 'чит' }[spec.kind];
     let s = 'Готово! Я сделал ' + w + ' «<b>' + MC.esc(spec.name) + '</b>».';
-    if (spec.kind !== 'skin') s += '<br>' + MC.esc(spec.kind === 'mod' ? spec.how : spec.desc);
-    s += '<br>Можно скачать его в Minecraft, поделиться или опубликовать для всех. Хочешь что-то поменять — просто напиши, например «сделай синим» или «добавь ещё полёт».';
+    if (spec.kind === 'skin' && spec.explain) s += '<br>' + MC.esc(spec.explain) + '.';
+    else if (spec.kind !== 'skin') s += '<br>' + MC.esc(spec.kind === 'mod' ? spec.how : spec.desc);
+    s += '<br>Можно скачать его в Minecraft, поделиться или опубликовать для всех. Хочешь что-то поменять — просто напиши, например ' + (spec.kind === 'skin' ? '«сделай алмазным», «добавь корону» или «убери шапку»' : '«сделай синим» или «добавь ещё полёт»') + '.';
     return s;
   };
 })();

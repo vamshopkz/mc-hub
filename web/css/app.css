@@ -427,3 +427,24 @@ input { font: inherit; user-select: text; -webkit-user-select: text; }
 .inv-grp b { font-weight: 700; }
 .inv-grp i { font-style: normal; display: inline-grid; place-items: center; width: 16px; height: 16px; background: #8b8b8b; color: #fff; font-weight: 800; box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #373737; }
 .inv-grp span { color: #5a5a5a; font-weight: 500; }
+/* ---- редактор скинов в 3D: персонаж, шар-поворот сбоку, «спрятать» части ---- */
+.editor > .ed-stage3 { display: flex; gap: 8px; margin: 10px auto 0; max-width: 528px; align-items: flex-start; }
+@media (max-width: 560px) { .editor > .ed-stage3 { margin: 10px 16px 0; } }
+.ed-view { position: relative; flex: 1; min-width: 0; border-radius: 16px; background: rgba(0, 0, 0, .35); border: 1.5px solid var(--line-soft); overflow: hidden; display: flex; justify-content: center; align-items: center; }
+.ed-view .ed-cv { display: block; touch-action: none; cursor: crosshair; image-rendering: auto; }
+.ed-hint { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(20, 12, 36, .86); border: 1px solid rgba(167, 123, 255, .5); font-size: 12px; font-weight: 700; line-height: 1.3; color: #ece4ff; text-align: center; pointer-events: none; transition: opacity .4s; }
+.ed-hint.off { opacity: 0; }
+.ed-side { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 7px; padding-top: 2px; }
+.ed-lbl { display: flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 800; color: var(--muted); }
+.ed-ball { width: 72px; height: 72px; border-radius: 50%; touch-action: none; cursor: grab; box-shadow: 0 0 16px rgba(140, 60, 255, .5); }
+.ed-ball:active { cursor: grabbing; }
+.ed-zoom { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; width: 76px; }
+.ed-zoom button { height: 36px; border-radius: 10px; background: rgba(255, 255, 255, .07); border: 1.5px solid var(--line-soft); display: flex; align-items: center; justify-content: center; gap: 3px; color: #ece4ff; }
+.ed-zoom .zreset { grid-column: 1 / 3; height: 30px; font-size: 10.5px; font-weight: 800; }
+.ed-zoom button:active { background: rgba(143, 34, 255, .35); }
+.ed-body svg { display: block; }
+.ed-body rect { fill: rgba(167, 123, 255, .6); stroke: #cdb0ff; stroke-width: 1.3; cursor: pointer; }
+.ed-body rect.off { fill: rgba(255, 255, 255, .05); stroke: rgba(255, 255, 255, .35); stroke-dasharray: 2.5 2; }
+.ed-lbl2 { flex: none; align-self: center; font-weight: 800; font-size: 13px; color: var(--muted); }
+.ed-chips.layers { align-items: center; }
+.ed-chips .tchip .ic { flex: none; }
