@@ -986,7 +986,7 @@
     else if (B && B.mob && MOBP[B.mob]) { d.base = { mob: B.mob }; d.who = { n: B.n, g: B.g, gen: B.gen, acc: B.acc, proper: B.proper ? 1 : 0, src: 'mob' }; }
     else if (B && (B.catRe || B.costume || B.person)) {
       const re = B.catRe || (B.person ? null : B.re), byId = B.catId && catSkins().find(i => i.id === B.catId), it = byId || (re ? catBest(re, B.n) : null);
-      if (it) { d.base = { cat: it.id }; d.who = { n: it.name, g: ntext(it.name) === ntext(B.n) || B.catId === it.id ? B.g : AI.GEND(it.name), gen: '«' + it.name + '»', src: 'cat' }; }
+      if (it) { d.base = { cat: it.id }; d.who = { n: it.name, g: ntext(it.name) === ntext(B.n) || B.catId === it.id ? B.g : AI.GEND(it.name), gen: '«' + it.name + '»', src: 'cat', proper: B.proper && B.catId === it.id ? 1 : 0 }; }
       else {
         d.base = { spec: personSpec(P, seed, B.person === 'f' || B.g === 'f') }; d.who = { n: B.n, g: B.g, gen: B.gen, acc: B.acc, proper: B.proper ? 1 : 0, src: 'spec' };
         if (B.costume && !d.costume) d.costume = B.k;
