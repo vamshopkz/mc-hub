@@ -198,6 +198,7 @@
   // ================= скрипт Луны =================
   function SPACE_SCRIPT() {
     const MX = 600, MZ = 0, R = 208, BY = 66, END = 'minecraft:the_end', P = 'mchub:';
+    const LEAD = sole('moon'); // если Луна есть и в «Космосе», и в «Ракете» — работает одна
     const endDim = () => safe(() => world.getDimension('the_end'));
     const inMoon = p => !!p && p.dimension.id === END && Math.abs(p.location.x - MX) < R + 48 && Math.abs(p.location.z - MZ) < R + 48;
     let SEED = null;
@@ -241,6 +242,9 @@
       if (far) {
         for (let n = 0; n < 3; n++) { if (r(n) < 0.45) continue; const i = 1 + Math.floor(r(n + 10) * 14), j = 1 + Math.floor(r(n + 20) * 14), h = H[i * 16 + j]; putT(d, x0 + i, h + 1, z0 + j, P + 'moon_rock'); if (r(n + 30) < 0.5) putT(d, x0 + i + 1, h + 1, z0 + j, P + 'moon_rock'); if (r(n + 40) < 0.35) putT(d, x0 + i, h + 2, z0 + j, P + 'moon_rock'); }
         for (let n = 0; n < 6; n++) { const i = Math.floor(r(50 + n) * 16), j = Math.floor(r(60 + n) * 16), h = H[i * 16 + j]; if (h < BY - 4 && r(70 + n) < 0.6) putT(d, x0 + i, h + 1, z0 + j, P + 'moon_crystal'); }
+        // лунные руды (есть, если включена «Ракета в космос»): титан в камне, гелий-3 светится на дне кратеров
+        if (mn - 3 >= 42) for (let n = 0; n < 4; n++) { const i = Math.floor(r(90 + n) * 16), j = Math.floor(r(95 + n) * 16); putT(d, x0 + i, 41 + Math.floor(r(85 + n) * (mn - 44)), z0 + j, P + 'titanium_ore'); }
+        for (let n = 0; n < 3; n++) { const i = Math.floor(r(110 + n) * 16), j = Math.floor(r(115 + n) * 16), h = H[i * 16 + j]; if (h < BY - 3 || r(120 + n) < 0.15) putT(d, x0 + i, h, z0 + j, P + 'helium_ore'); }
         if (r(80) < 0.16) { const i = Math.floor(r(81) * 16), j = Math.floor(r(82) * 16); putT(d, x0 + i, H[i * 16 + j] + 1, z0 + j, P + 'moon_cheese', { 'minecraft:cardinal_direction': DIRS[Math.floor(r(83) * 4)], 'mchub:bite': 0 }); }
       }
       return true;
@@ -262,12 +266,13 @@
       const ch = blockAt(d, MX + 2, Y + 1, MZ - 3), inv = ch && safe(() => ch.getComponent('minecraft:inventory').container);
       if (inv) for (const [id, n] of [[P + 'oxygen_tank', 6], [P + 'space_helmet', 1], ['minecraft:bread', 8], [P + 'moon_flag', 2], ['minecraft:torch', 16]]) safe(() => inv.addItem(new ItemStack(id, n)));
       putT(d, MX + 3, Y + 1, MZ + 9, P + 'moon_flag', { 'minecraft:cardinal_direction': 'south' });
+      putT(d, MX + 12, height(MX + 12, MZ) + 1, MZ, P + 'launch_pad'); // космодром для ракеты (если включена «Ракета в космос»)
       safe(() => d.spawnEntity(P + 'moon_rover', { x: MX - 4.5, y: Y + 1, z: MZ + 10.5 }));
       safe(() => world.setDynamicProperty('mchub_moon_base', true));
       return true;
     }
     const FAIL = new Map();
-    system.runInterval(() => {
+    system.runInterval(() => { if (!LEAD()) return;
       const ps = players().filter(inMoon); if (!ps.length) return;
       const d = endDim(); if (!d) return;
       const D = done();
@@ -284,7 +289,7 @@
         if (best) { if (genChunk(d, best[0], best[1])) { D[best[2]] = '1'; DIRTY = true; } else FAIL.set(best[2], T); return; }
       }
     }, 2);
-    system.runInterval(() => { if (DIRTY) { DIRTY = false; safe(() => world.setDynamicProperty('mchub_moon_done', done().join(''))); } }, 100);
+    system.runInterval(() => { if (!LEAD()) return; if (DIRTY) { DIRTY = false; safe(() => world.setDynamicProperty('mchub_moon_done', done().join(''))); } }, 100);
 
     // полёт на Луну и обратно
     const LAUNCH = new Set();
@@ -317,12 +322,12 @@
     // кислород и скафандр
     const O2 = new Map(), STATIONS = new Map();
     const eqId = (p, s) => safe(() => p.getComponent('minecraft:equippable').getEquipment(s).typeId, '');
-    const nearStation = p => { const L = p.location; if (Math.hypot(L.x - MX - 0.5, L.y - BY - 1, L.z - MZ - 0.5) < 6 && baseBuilt()) return true; for (const s of STATIONS.values()) if (s.d === p.dimension.id && Math.hypot(L.x - s.x - 0.5, L.y - s.y, L.z - s.z - 0.5) < 7) return true; return false; };
+    const nearStation = p => { const L = p.location; const ride = safe(() => p.getComponent('minecraft:riding').entityRidingOn.typeId, ''); if (ride === P + 'rocket') return true; /* в кабине ракеты есть воздух */ if (Math.hypot(L.x - MX - 0.5, L.y - BY - 1, L.z - MZ - 0.5) < 6 && baseBuilt()) return true; for (const s of STATIONS.values()) if (s.d === p.dimension.id && Math.hypot(L.x - s.x - 0.5, L.y - s.y, L.z - s.z - 0.5) < 7) return true; return false; };
     const MOON = new Set();
     function enter(p) { MOON.add(p.id); O2.set(p.id, Math.max(O2.get(p.id) || 0, 100)); run(p.dimension, 'fog "' + p.name + '" push mchub:moon_fog mchub_moon'); }
     function leave(p) { MOON.delete(p.id); run(p.dimension, 'fog "' + p.name + '" remove mchub_moon'); const e = EARTH.get(p.id); if (e) { safe(() => e.remove()); EARTH.delete(p.id); } }
     try { world.afterEvents.playerSpawn.subscribe(ev => { if (MOON.has(ev.player.id)) MOON.delete(ev.player.id); }); } catch (e) { }
-    system.runInterval(() => {
+    system.runInterval(() => { if (!LEAD()) return;
       for (const p of players()) {
         if (!inMoon(p)) { if (MOON.has(p.id)) leave(p); continue; }
         if (!MOON.has(p.id)) enter(p);
@@ -347,7 +352,7 @@
     }, 10);
     // Земля в небе — следует за игроком, всегда в одной стороне неба
     const EARTH = new Map();
-    system.runInterval(() => {
+    system.runInterval(() => { if (!LEAD()) return;
       for (const p of players()) {
         if (!MOON.has(p.id)) continue;
         const L = p.location, pos = { x: L.x - 30, y: Math.max(L.y, BY) + 26, z: L.z - 40 };
@@ -357,7 +362,7 @@
       }
     }, 2);
     // лишние Земли и эндермены на Луне — убираем
-    system.runInterval(() => {
+    system.runInterval(() => { if (!LEAD()) return;
       const d = endDim(); if (!d) return; const mine = new Set([...EARTH.values()].map(e => e.id));
       for (const p of players()) if (MOON.has(p.id)) {
         for (const e of safe(() => d.getEntities({ type: P + 'earth_view', location: p.location, maxDistance: 120 }), [])) if (!mine.has(e.id)) safe(() => e.remove());
@@ -365,19 +370,20 @@
       }
     }, 60);
     // кислородные станции рядом (свои базы игроков)
-    system.runInterval(() => {
+    system.runInterval(() => { if (!LEAD()) return;
       for (const p of players()) {
         if (!MOON.has(p.id)) continue; const d = p.dimension, L = p.location;
         for (let k = 0; k < 160; k++) { const x = Math.floor(L.x) + Math.floor(Math.random() * 17) - 8, y = Math.floor(L.y) + Math.floor(Math.random() * 7) - 3, z = Math.floor(L.z) + Math.floor(Math.random() * 17) - 8, b = blockAt(d, x, y, z); if (b && b.typeId === P + 'oxygen_station') STATIONS.set(d.id + x + ',' + y + ',' + z, { d: d.id, x, y, z }); }
         for (const [k, s] of STATIONS) { const b = blockAt(d, s.x, s.y, s.z); if (b && b.typeId !== P + 'oxygen_station' && s.d === d.id) STATIONS.delete(k); }
       }
     }, 40);
-    try { world.afterEvents.playerPlaceBlock.subscribe(ev => { const b = ev.block; if (!b) return; if (b.typeId === P + 'oxygen_station') STATIONS.set(b.dimension.id + b.location.x + ',' + b.location.y + ',' + b.location.z, { d: b.dimension.id, x: b.location.x, y: b.location.y, z: b.location.z }); if (b.typeId === P + 'moon_flag') setFlag(ev.player, b); if (b.typeId === P + 'space_portal' && !inMoon(ev.player)) bar(ev.player, '§bНажми на портал — полетишь на Луну!'); }); } catch (e) { }
+    try { world.afterEvents.playerPlaceBlock.subscribe(ev => { if (!LEAD()) return; const b = ev.block; if (!b) return; if (b.typeId === P + 'oxygen_station') STATIONS.set(b.dimension.id + b.location.x + ',' + b.location.y + ',' + b.location.z, { d: b.dimension.id, x: b.location.x, y: b.location.y, z: b.location.z }); if (b.typeId === P + 'moon_flag') setFlag(ev.player, b); if (b.typeId === P + 'space_portal' && !inMoon(ev.player)) bar(ev.player, '§bНажми на портал — полетишь на Луну!'); }); } catch (e) { }
     function setFlag(p, b) { if (!inMoon(p)) { bar(p, '§7Флаг можно поставить на Луне — тогда портал будет приносить тебя к нему'); return; } safe(() => p.setDynamicProperty('mchub_moon_flag', JSON.stringify({ x: b.location.x, y: b.location.y, z: b.location.z }))); snd(p, 'random.levelup', 1.2); say(p, '§b🚩 Флаг поставлен! Космический портал теперь будет приносить тебя сюда.'); }
     // баллон кислорода
-    try { world.afterEvents.itemUse.subscribe(ev => { const p = ev.source, it = ev.itemStack; if (!p || !it || it.typeId !== P + 'oxygen_tank') return; O2.set(p.id, 100); snd(p, 'random.fizz', 1.6); bar(p, '§bКислород: 100%'); if (!safe(() => /creative/i.test(String(p.getGameMode())), false)) { try { const inv = p.getComponent('minecraft:inventory').container, s = p.selectedSlotIndex, h = inv.getItem(s); if (h && h.typeId === it.typeId) { if (h.amount > 1) { h.amount--; inv.setItem(s, h); } else inv.setItem(s, undefined); } } catch (e) { } } }); } catch (e) { }
+    try { world.afterEvents.itemUse.subscribe(ev => { if (!LEAD()) return; const p = ev.source, it = ev.itemStack; if (!p || !it || it.typeId !== P + 'oxygen_tank') return; O2.set(p.id, 100); snd(p, 'random.fizz', 1.6); bar(p, '§bКислород: 100%'); if (!safe(() => /creative/i.test(String(p.getGameMode())), false)) { try { const inv = p.getComponent('minecraft:inventory').container, s = p.selectedSlotIndex, h = inv.getItem(s); if (h && h.typeId === it.typeId) { if (h.amount > 1) { h.amount--; inv.setItem(s, h); } else inv.setItem(s, undefined); } } catch (e) { } } }); } catch (e) { }
     // нажатия на блоки
     onUse((p, b) => {
+      if (!LEAD()) return;
       const id = b.typeId;
       if (id === P + 'space_portal') { if (inMoon(p)) toEarth(p); else toMoon(p); return; }
       if (id === P + 'oxygen_station') { O2.set(p.id, 100); snd(p, 'random.fizz', 1.2); ptc(b.dimension, 'minecraft:basic_bubble_particle', { x: b.location.x + 0.5, y: b.location.y + 1.1, z: b.location.z + 0.5 }); bar(p, '§bКислород заправлен: 100%'); return; }

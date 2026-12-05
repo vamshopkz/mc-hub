@@ -38,6 +38,18 @@
     let RAIN = null;
     try { world.afterEvents.weatherChange.subscribe(ev => { if (ev.dimension && !/overworld/.test(String(ev.dimension))) return; RAIN = !/clear/i.test(String(ev.newWeather)); safe(() => world.setDynamicProperty('mchub_rain', RAIN)); }); } catch (e) { }
     const raining = () => { const w = safe(() => world.getDimension('overworld').getWeather()); if (w !== undefined && w !== null) return !/clear/i.test(String(w)); if (RAIN === null) { const v = safe(() => world.getDynamicProperty('mchub_rain')); RAIN = v === true; } return RAIN; };
+    // одна и та же часть из двух паков (например Луна в «Космосе» и в «Ракете»): работает только одна копия
+    const sole = key => {
+      const me = 1 + Math.floor(Math.random() * 2000000000); let ok = false;
+      system.runInterval(() => {
+        try {
+          const sb = world.scoreboard, o = sb.getObjective('mchub_lock') || sb.addObjective('mchub_lock', 'MC HUB');
+          const now = system.currentTick, own = safe(() => o.getScore(key + ':o')), beat = safe(() => o.getScore(key + ':t'));
+          if (own === undefined || own === me || beat === undefined || now - beat > 100 || now < beat) { o.setScore(key + ':o', me); o.setScore(key + ':t', now); ok = true; } else ok = false;
+        } catch (e) { ok = true; }
+      }, 20);
+      return () => ok;
+    };
     // нажатие на блок (пустой рукой или с предметом); защита от повтора, пока держишь палец
     const USE_T = new Map();
     const onUse = fn => { try { world.afterEvents.playerInteractWithBlock.subscribe(ev => { const p = ev.player, b = ev.block; if (!p || !b) return; const k = p.id + b.location.x + ',' + b.location.y + ',' + b.location.z; const t = USE_T.get(k); if (t !== undefined && T - t < 6) return; USE_T.set(k, T); if (USE_T.size > 200) USE_T.clear(); try { fn(p, b, ev); } catch (e) { } }); } catch (e) { } };

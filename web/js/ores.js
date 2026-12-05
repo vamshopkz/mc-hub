@@ -13,7 +13,9 @@
     sapphire: { name: 'Сапфир', adj: 'Сапфиров', c: ['#0a1a5a', '#1640b0', '#2f6bff', '#6fa0ff', '#d6e4ff'], map: '#1e4fd0', power: 'лёд и вода' },
     amethyst: { name: 'Аметист', adj: 'Аметистов', c: ['#2e0f5a', '#5a2a9e', '#9450e0', '#c08cff', '#efe0ff'], map: '#7a3ac8', power: 'магия' }
   };
-  const KINDS = Object.keys(GEMS);
+  // титан — лунная руда для мода «Ракета в космос» (не появляется на Земле, в «Новых рудах» его нет)
+  GEMS.titanium = { name: 'Титан', adj: 'Титанов', c: ['#262c34', '#46525e', '#7e8e9e', '#b8c6d4', '#eef4fa'], map: '#9aa8b8', power: 'прочность' };
+  const KINDS = ['ruby', 'sapphire', 'amethyst'];
   OR.GEMS = GEMS; OR.KINDS = KINDS;
   const adj = (k, g) => GEMS[k].adj + ({ m: 'ый', f: 'ая', n: 'ое', p: 'ые' })[g];
 
@@ -70,7 +72,7 @@
   OR.icon = (k, it) => iconCache[k + it] || (iconCache[k + it] = raster(set => ITEM[it](set), GEMS[k].c));
 
   // руда: камень/глубинный сланец + вкрапления самоцветов
-  const NUG = { ruby: [[3, 3], [10, 2], [6, 8], [12, 10], [2, 12]], sapphire: [[2, 2], [9, 4], [4, 9], [12, 12], [11, 7]], amethyst: [[4, 2], [11, 3], [7, 7], [2, 11], [11, 11]] };
+  const NUG = { ruby: [[3, 3], [10, 2], [6, 8], [12, 10], [2, 12]], sapphire: [[2, 2], [9, 4], [4, 9], [12, 12], [11, 7]], amethyst: [[4, 2], [11, 3], [7, 7], [2, 11], [11, 11]], titanium: [[3, 2], [11, 4], [6, 9], [2, 12], [12, 11]] };
   function oreTex(k, deep) {
     const c = MC.canvas(16, 16), x = c.getContext('2d'), col = GEMS[k].c;
     x.drawImage(MC.tex.get(deep ? 'deepslate' : 'stone'), 0, 0);
@@ -190,11 +192,11 @@
       { description: { identifier: 'geometry.mchub_o_gemblock', texture_width: 16, texture_height: 16, visible_bounds_width: 2, visible_bounds_height: 2, visible_bounds_offset: [0, 0.5, 0] }, bones: [{ name: 'b', pivot: [0, 0, 0], cubes: [[[-8, 1, -7], [16, 14, 14]], [[-7, 0, -7], [14, 16, 14]], [[-7, 1, -8], [14, 14, 16]], [[-3, 16, -3], [6, 1, 6]], [[-2, 17, -2], [4, 1, 4]]].map(([o, sz]) => ({ origin: o, size: sz, uv: sub(o, sz) })) }] }
     ]
   });
-  OR.shapeGeo = shapeGeo;
+  OR.shapeGeo = shapeGeo; OR.crystalGeo = crystalGeo;
 
   // ---------- предметы и блоки ----------
   const TOOLS = {
-    sword: { n: 'меч', g: 'm', dmg: { ruby: 8, sapphire: 8, amethyst: 7 }, slot: 'sword', tags: ['minecraft:is_sword'], dig: [{ block: 'minecraft:web', speed: 15 }, { block: 'minecraft:bamboo', speed: 10 }], pat: ['#', '#', '/'] },
+    sword: { n: 'меч', g: 'm', dmg: { ruby: 8, sapphire: 8, amethyst: 7, titanium: 8 }, slot: 'sword', tags: ['minecraft:is_sword'], dig: [{ block: 'minecraft:web', speed: 15 }, { block: 'minecraft:bamboo', speed: 10 }], pat: ['#', '#', '/'] },
     pickaxe: { n: 'кирка', g: 'f', dmg: 6, slot: 'pickaxe', tags: ['minecraft:is_tool', 'minecraft:is_pickaxe', 'minecraft:digger'], pat: ['###', ' / ', ' / '],
       dig: [{ block: { tags: "q.any_tag('stone', 'metal', 'rail', 'mob_spawner', 'diamond_pick_diggable', 'iron_pick_diggable', 'stone_pick_diggable')" }, speed: 0 }].concat(['obsidian', 'crying_obsidian', 'ancient_debris', 'deepslate', 'cobbled_deepslate', 'tuff', 'calcite', 'amethyst_block', 'basalt', 'blackstone', 'netherrack', 'end_stone', 'ice', 'packed_ice', 'blue_ice', 'anvil', 'iron_block', 'gold_block', 'diamond_block', 'emerald_block', 'copper_block', 'quartz_block', 'sandstone', 'red_sandstone', 'nether_brick', 'furnace', 'hopper'].map(b => ({ block: 'minecraft:' + b, speed: 0 }))) },
     axe: { n: 'топор', g: 'm', dmg: 7, slot: 'axe', tags: ['minecraft:is_tool', 'minecraft:is_axe', 'minecraft:digger'], pat: ['##', '#/', ' /'],
@@ -202,14 +204,14 @@
     shovel: { n: 'лопата', g: 'f', dmg: 5, slot: 'shovel', tags: ['minecraft:is_tool', 'minecraft:is_shovel', 'minecraft:digger'], pat: ['#', '/', '/'],
       dig: [{ block: { tags: "q.any_tag('dirt', 'sand', 'gravel', 'grass', 'snow')" }, speed: 0 }].concat(['clay', 'soul_sand', 'soul_soil', 'mud', 'farmland', 'snow_layer', 'snow', 'mycelium', 'podzol'].map(b => ({ block: 'minecraft:' + b, speed: 0 }))) }
   };
-  const SPEED = { ruby: 10, sapphire: 13, amethyst: 9 }, DUR = { ruby: 1800, sapphire: 2100, amethyst: 1500 }, ENCH = { ruby: 10, sapphire: 10, amethyst: 18 };
+  const SPEED = { ruby: 10, sapphire: 13, amethyst: 9, titanium: 11 }, DUR = { ruby: 1800, sapphire: 2100, amethyst: 1500, titanium: 2600 }, ENCH = { ruby: 10, sapphire: 10, amethyst: 18, titanium: 12 };
   const ARMOR = {
     helmet: { n: 'шлем', g: 'm', slot: 'slot.armor.head', es: 'armor_head', prot: 3, dur: 400, geo: 'helmet', vis: 'helmet', layer: 1, pat: ['###', '# #'] },
     chest: { n: 'нагрудник', g: 'm', slot: 'slot.armor.chest', es: 'armor_torso', prot: 8, dur: 580, geo: 'chestplate', vis: 'chest', layer: 1, pat: ['# #', '###', '###'] },
     legs: { n: 'поножи', g: 'p', slot: 'slot.armor.legs', es: 'armor_legs', prot: 6, dur: 545, geo: 'leggings', vis: 'leg', layer: 2, pat: ['###', '# #', '# #'] },
     boots: { n: 'ботинки', g: 'p', slot: 'slot.armor.feet', es: 'armor_feet', prot: 3, dur: 470, geo: 'boots', vis: 'boot', layer: 1, pat: ['# #', '# #'] }
   };
-  const ARMOR_MUL = { ruby: 1, sapphire: 1.2, amethyst: 0.95 };
+  const ARMOR_MUL = { ruby: 1, sapphire: 1.2, amethyst: 0.95, titanium: 1.4 };
   OR.TOOLS = TOOLS; OR.ARMOR = ARMOR;
   const cap = s => s[0].toUpperCase() + s.slice(1);
   OR.itemName = (k, it) => it === 'gem' ? GEMS[k].name : cap(adj(k, (TOOLS[it] || ARMOR[it]).g) + ' ' + (TOOLS[it] || ARMOR[it]).n);
@@ -242,7 +244,7 @@
     // блок самоцвета — стоишь на нём и получаешь силу
     const bid = 'mchub:' + k + '_block', btn = 'mchub_o_' + k + '_block';
     tpng(btn, OR.blockTex(k));
-    block(bid, 'Блок ' + ({ ruby: 'рубина', sapphire: 'сапфира', amethyst: 'аметиста' })[k], btn, {
+    block(bid, 'Блок ' + ({ ruby: 'рубина', sapphire: 'сапфира', amethyst: 'аметиста', titanium: 'титана' })[k], btn, {
       'minecraft:geometry': 'geometry.mchub_o_gemblock', 'minecraft:material_instances': { '*': { texture: btn, render_method: 'opaque' } }, 'minecraft:destructible_by_mining': { seconds_to_destroy: 5 },
       'minecraft:destructible_by_explosion': { explosion_resistance: 6 }, 'minecraft:light_emission': 5, 'minecraft:map_color': G.map, 'tag:stone': {}, 'tag:metal': {}, 'tag:minecraft:is_pickaxe_item_destructible': {}
     }, 'construction', 'metal');

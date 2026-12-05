@@ -307,10 +307,21 @@
     return { bg: DAY() };
   };
   SC.mechRocket = (S) => {
-    S.box(0, -1, 0, 7, 1, 7, 'concrete'); S.box(1.5, 0, 1.5, 4, .3, 4, 'metal');
-    put(S, MOD.rocket(), 3.5, .3, 3.5, 0, 1);
-    S.box(6, 0, 1, .4, 6, .4, 'c:#d62828'); S.box(4.2, 4, 1.2, 2, .2, .2, 'c:#d62828');
-    return { bg: (c, W, H) => { sky('#050818', '#16204a')(c, W, H); stars(c, W, H, 'rk', 70); }, post: (c, W, H, S) => { const p = S.project(3.5, 0.2, 3.5); glow(c, p[0], p[1], W * 0.25, 'rgba(255,170,60,.6)'); particles(c, W, H, 'smoke', 50, ['rgba(230,230,240,.5)', 'rgba(200,200,210,.4)'], p[0], p[1] + W * 0.02, W * 0.22, W * 0.04); } };
+    // та же ракета, что в паке (rocket.js): площадка, двигатель, бак, кабина, нос — и огонь при взлёте
+    const RKm = MC.rocket && MC.rocket.models;
+    island(S, 9, 7, 'grass');
+    if (RKm) {
+      put(S, RKm.pad(), 4, 1, 3, PI / 4, 1.6);
+      put(S, RKm.rocket().concat(RKm.flame()), 4, 2.6, 3, PI / 4, 1.1);
+      put(S, RKm.engine(), 7.2, 1, 5.6, PI / 4, 0.8); put(S, RKm.cabin(), 7.4, 1, 4.4, PI / 4, 0.8); put(S, RKm.nose(), 6.4, 1, 6.3, PI / 4, 0.8);
+    } else put(S, MOD.rocket(), 4, 1, 3, 0, 1);
+    S.box(1, 1, 5.4, .3, 4, .3, 'c:#d62828'); S.box(1.3, 4.4, 5.4, 1.6, .2, .2, 'c:#d62828');
+    fig(S, 'astro', 2.2, 1, 6.2, PI / 4, { ra: -2.6 });
+    return {
+      zoom: 1.05, fitPts: [[0, -2, 7], [9, -2, 7], [9, 0, 0], [0, 0, 0], [4, 9.5, 3]],
+      bg: (c, W, H) => { sky('#050818', '#16204a')(c, W, H); stars(c, W, H, 'rk', 90); const x = W * 0.84, y = H * 0.16, r = W * 0.05; glow(c, x, y, r * 2.5, 'rgba(230,230,255,.25)'); c.fillStyle = '#dcdce4'; c.beginPath(); c.arc(x, y, r, 0, PI * 2); c.fill(); c.fillStyle = '#b8b8c4'; for (const [a, b, rr] of [[-.3, -.2, .25], [.35, .15, .2], [-.05, .4, .14]]) { c.beginPath(); c.arc(x + a * r, y + b * r, rr * r, 0, PI * 2); c.fill(); } },
+      post: (c, W, H, S2) => { const p = S2.project(4, 1.8, 3); glow(c, p[0], p[1], W * 0.2, 'rgba(255,170,60,.55)'); particles(c, W, H, 'smoke', 34, ['rgba(230,230,240,.45)', 'rgba(200,200,210,.35)'], p[0], p[1] + W * 0.05, W * 0.15, W * 0.028); }
+    };
   };
   SC.mechRobot = (S) => {
     island(S, 9, 7, 'grass'); tree(S, 7, 1, 1, 4);
