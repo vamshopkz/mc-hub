@@ -176,12 +176,28 @@
     return { bg: (c, W, H) => { NIGHT(c, W, H); moon(c, W * 0.15, H * 0.15, W * 0.045); }, post: (c, W, H, S) => { tint(c, W, H, 'rgba(12,8,30,.5)'); const p = S.project(3, 2, 5.1); glow(c, p[0], p[1], W * 0.2, 'rgba(255,200,110,.35)'); eyes(c, S, 3.5, 1, 6, PI * 0.05, 1.15, 'rgba(255,30,30,.9)', W * 0.01); vignette(c, W, H, 0.55); } };
   };
   SC.horrorHalls = (S) => {
-    S.box(0, -1, 0, 10, 1, 10, 'carpet_yellow');
-    const walls = [[0, 0, 1, 10], [0, 0, 10, 1], [3, 1, 1, 5], [3, 6, 4, 1], [6, 2, 1, 4], [1, 8, 5, 1], [8, 4, 1, 4]];
-    for (const [x, z, w, d] of walls) { S.box(x, 0, z, w, 2.4, d, 'wall_yellow'); }
-    for (const [x, z] of [[1.5, 4], [5, 4], [4.5, 8], [8.5, 1.5]]) S.box(x, 0.01, z, 0.9, 0.04, 0.4, 'n:#fffbe0', { emissive: true });
-    fig(S, 'shadow', 7.5, 0, 8.6, PI * 0.9, {}, 1.2);
-    return { pitch: 0.85, bg: sky('#2a2610', '#151308'), post: (c, W, H, S) => { tint(c, W, H, 'rgba(60,55,10,.12)'); vignette(c, W, H, 0.7); eyes(c, S, 7.5, 0, 8.6, PI * 0.9, 1.2, 'rgba(255,255,255,.7)', W * 0.008); } };
+    // те же блоки, что в паке (halls.js): мокрый ковёр, обои с плинтусом, гудящие лампы, дверь «ВЫХОД», записка и Охотник
+    const H = MC.halls && MC.halls.models;
+    for (let x = 0; x < 10; x++) for (let z = 0; z < 10; z++) S.block(x, -1, z, 'halls_carpet');
+    const wall = (x, z) => { S.block(x, 0, z, 'halls_baseboard'); S.block(x, 1, z, 'halls_wallpaper'); S.block(x, 2, z, 'halls_wallpaper'); };
+    for (let i = 0; i < 10; i++) { wall(i, 0); wall(0, i); }
+    for (const [x, z] of [[4, 1], [4, 2], [4, 3], [4, 5], [4, 6], [5, 6], [6, 6], [8, 6], [9, 6], [7, 3], [7, 2]]) wall(x, z);
+    if (H) {
+      for (const [x, z, on] of [[2, 2, 1], [2, 6, 1], [6, 2, 1], [6, 4, 0], [2, 8.5, 1]]) put(S, H.lamp(!!on), x + .5, 2, z + .5, 0, 1);
+      put(S, H.exit(), 1.5, 0, 4.5, PI / 2, 1);
+      put(S, H.note(), 4.5, 1, 4 + .5, 0, 1);
+      put(S, H.box(true), 3.4, 0, 8.4, .3, 1);
+      S.model(MC.skins.figure(MC.halls.hunterSkin(), { ra: -1.5, la: -1.45, rl: .3, ll: -.3 }), R.mul(R.T(7.2, 0, 8.6), R.RY(PI * 0.8), R.S(1.15 / 16)));
+    }
+    return {
+      pitch: 0.85, bg: sky('#2a2610', '#151308'),
+      post: (c, W, H2, S2) => {
+        tint(c, W, H2, 'rgba(70,60,10,.10)');
+        for (const [x, z] of [[2, 2], [2, 6], [6, 2], [2, 8.5]]) { const p = S2.project(x + .5, 2.9, z + .5); glow(c, p[0], p[1], W * 0.12, 'rgba(255,248,200,.35)'); }
+        const e = S2.project(1.6, 1.7, 4.5); glow(c, e[0], e[1], W * 0.07, 'rgba(40,255,110,.45)');
+        vignette(c, W, H2, 0.75);
+      }
+    };
   };
   SC.horrorMiner = (S) => {
     room(S, 8, 7, 'stone', 'stone', 4);
