@@ -160,6 +160,7 @@
 
   // ---------- сцены ----------
   const SC = A.scenes = {};
+  A.h = { island: (...a) => island(...a), tree: (...a) => tree(...a), fig: (...a) => fig(...a), DAY: () => DAY(), night: (...a) => NIGHT(...a) }; // для сцен модов из своих файлов
   const NIGHT = (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#05040f'); g.addColorStop(1, '#141433'); c.fillStyle = g; c.fillRect(0, 0, W, H); stars(c, W, H, 'n' + W, 60); };
 
   SC.horrorFog = (S) => {

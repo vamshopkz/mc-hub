@@ -61,7 +61,7 @@ window.MCMOCK = function (opts) {
       triggerEvent(n) { log.push('event ' + this.typeId + ' ' + n); if (/despawn/.test(n)) this.remove(); },
       addTag(t) { this._tags.add(t); return true; }, removeTag(t) { return this._tags.delete(t); }, hasTag(t) { return this._tags.has(t); }, getTags() { return [...this._tags]; },
       getDynamicProperty(k) { return (this._dp || {})[k]; }, setDynamicProperty(k, v) { (this._dp = this._dp || {})[k] = v; },
-      getProperty() { return undefined; }, setProperty() { }, extinguishFire() { return true; },
+      getProperty(k) { return (this._pr || {})[k]; }, setProperty(k, v) { (this._pr = this._pr || {})[k] = v; }, extinguishFire() { return true; },
       runCommand(c) { cmds.push(c); return { successCount: 1 }; }, runCommandAsync(c) { cmds.push(c); return Promise.resolve({ successCount: 1 }); },
       isSneaking: false, isOnGround: true, isInWater: false, isSwimming: false, isJumping: false
     }, extra || {});
@@ -115,8 +115,9 @@ window.MCMOCK = function (opts) {
     afterEvents: evProxy('sys.after'), beforeEvents: evProxy('sys.before')
   };
   class ActionFormData { constructor() { this._b = []; } title(t) { this._t = t; return this; } body(t) { return this; } button(t) { this._b.push(t); return this; } show() { log.push('form ' + this._t + ' ' + this._b.join('|')); return Promise.resolve({ canceled: false, selection: opts.formPick || 0 }); } }
+  class ModalFormData { constructor() { this._f = []; } title(t) { this._t = t; return this; } textField(l, ph, d) { this._f.push('text:' + l); return this; } dropdown(l, o, d) { this._f.push('drop:' + o.length); return this; } toggle(l) { this._f.push('toggle'); return this; } slider(l) { this._f.push('slider'); return this; } submitButton() { return this; } show(p) { log.push('modal ' + this._t); const v = opts.modal ? opts.modal(this, p) : null; return Promise.resolve(v ? { canceled: false, formValues: v } : { canceled: true, cancelationReason: 'UserClosed' }); } }
   class MolangVariableMap { setFloat() { } setColorRGB() { } setVector3() { } setColorRGBA() { } setSpeedAndDirection() { } }
-  const api = { world, system, ItemStack, BlockPermutation, ActionFormData, MolangVariableMap, EquipmentSlot: { Head: 'Head', Chest: 'Chest', Legs: 'Legs', Feet: 'Feet', Mainhand: 'Mainhand', Offhand: 'Offhand' }, GameMode: { creative: 'creative', survival: 'survival' } };
+  const api = { world, system, ItemStack, BlockPermutation, ActionFormData, ModalFormData, MolangVariableMap, EquipmentSlot: { Head: 'Head', Chest: 'Chest', Legs: 'Legs', Feet: 'Feet', Mainhand: 'Mainhand', Offhand: 'Offhand' }, GameMode: { creative: 'creative', survival: 'survival' } };
   function load(src) {
     const code = src.replace(/^\s*import[^\n]*\n/gm, '');
     const f = new Function(...Object.keys(api), code);

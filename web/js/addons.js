@@ -1215,7 +1215,7 @@
     return m;
   }
   function mainScript(name, parts, hello, ui) {
-    let s = '// MC HUB — ' + name + '\nimport { world, system, ItemStack, BlockPermutation } from "@minecraft/server";\n' + (ui ? 'import { ActionFormData } from "@minecraft/server-ui";\n' : '') + 'const HELLO = ' + JSON.stringify(hello) + ';\n' + body(HELPERS) + '\n';
+    let s = '// MC HUB — ' + name + '\nimport { world, system, ItemStack, BlockPermutation } from "@minecraft/server";\n' + (ui ? 'import { ActionFormData, ModalFormData } from "@minecraft/server-ui";\n' : '') + 'const HELLO = ' + JSON.stringify(hello) + ';\n' + body(HELPERS) + '\n';
     for (const p of parts) if (p.script) s += '// ---- ' + p.id + '\ntry { (() => {\n' + p.script + '\n})(); } catch (e) { console.warn("MC HUB ' + p.id + ': " + e); }\n';
     return s;
   }
@@ -1251,7 +1251,7 @@
   };
   const built = new Map();
   function buildItem(item) {
-    const k = item.id + '|' + (item.ver || '');
+    const x = AD.ext[item.id], k = item.id + '|' + (item.ver || '') + '|' + (x && x.ready ? (x.ready() ? 1 : 0) : ''); // ready: у мода догрузились звуки
     if (!built.has(k)) built.set(k, AD.assemble(item.id + (item.ver || ''), item.name, item.desc, AD.parts(item), iconPNG(item)));
     return built.get(k);
   }

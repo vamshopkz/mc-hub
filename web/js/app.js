@@ -506,6 +506,7 @@
       setTimeout(() => { try { if (ph) { const im = new Image(); im.onload = () => { const x = cv.getContext('2d'), r = Math.max(cv.width / im.width, cv.height / im.height); x.drawImage(im, (cv.width - im.width * r) / 2, (cv.height - im.height * r) / 2, im.width * r, im.height * r); }; im.src = ph; } else MC.art.draw(cv, item.art, item.id); } catch (e) { console.error(e); } }, 30);
     }
     if ($('.dinv', w)) MC.inv.mount($('.dinv', w), item);
+    if (item.id === 'm-robi' && MC.robi && MC.robi.mount) demo = MC.robi.mount($('.dctl', w)); // поговорить с Роби: зажми и говори
     $('.shr', w).onclick = () => shareItem(item);
     const act = $('.dact', w);
     const render = () => {

@@ -1,7 +1,7 @@
 'use strict';
 // MC HUB — общие помощники: случайные числа, zip, uuid, цвета, иконки, логотип, фон.
 const MC = window.MC = {};
-MC.VERSION = '2.0.13';
+MC.VERSION = '2.0.14';
 MC.SITE = 'https://vamshopkz.github.io/mc-hub/';
 MC.REPO = 'https://github.com/vamshopkz/mc-hub';
 MC.APK = 'https://github.com/vamshopkz/mc-hub/releases/latest/download/MCHub.apk';
@@ -150,6 +150,7 @@ const IC = {
   android: '<path d="M6.5 9.5h11v8c0 .8-.7 1.5-1.5 1.5H8c-.8 0-1.5-.7-1.5-1.5z" fill="currentColor"/><path d="M6.5 8.5a5.5 5.5 0 0111 0z" fill="currentColor"/><path d="M8.5 3.5l1.2 2M15.5 3.5l-1.2 2M4 10v5M20 10v5M9.5 19v2.5M14.5 19v2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   github: '<path d="M12 2.8a9.3 9.3 0 00-2.9 18.1c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.1-1.2-3.1-1.2-.4-1.1-1-1.4-1-1.4-.9-.6.1-.6.1-.6.9.1 1.4 1 1.4 1 .8 1.4 2.2 1 2.7.8.1-.6.3-1 .6-1.2-2.1-.2-4.2-1-4.2-4.6 0-1 .4-1.9 1-2.5-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a8.8 8.8 0 014.7 0c1.8-1.2 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.5 1 2.5 0 3.6-2.2 4.4-4.2 4.6.3.3.6.9.6 1.8v2.6c0 .3.2.6.6.5A9.3 9.3 0 0012 2.8z" fill="currentColor"/>',
   rotate: '<path d="M19.5 12a7.5 7.5 0 11-2.2-5.3" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M19.5 4.5v4.2h-4.2" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>',
+  mic: '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5v4M8.5 21.5h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   sparkle: '<path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z" fill="currentColor"/>',
   hand: '<path d="M8.5 11V5.3a1.5 1.5 0 013 0V10m0-.5V4a1.5 1.5 0 013 0v6m0-.5V5.5a1.5 1.5 0 013 0v8c0 4-2.6 7-6.5 7-2.7 0-4.2-1.3-5.6-3.4L4.1 13a1.6 1.6 0 012.6-1.8l1.8 2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
 };

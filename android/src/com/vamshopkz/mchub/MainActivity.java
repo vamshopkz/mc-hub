@@ -1,5 +1,6 @@
 package com.vamshopkz.mchub;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -14,6 +15,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -30,6 +34,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -125,7 +130,91 @@ public class MainActivity extends Activity {
         return f;
     }
 
+    // ---------- распознавание речи для «Поговори с Роби»: зажал кнопку — слушаем, отпустил — текст уходит в страницу ----------
+    SpeechRecognizer speech;
+
+    void js(String code) {
+        if (web != null) web.evaluateJavascript(code, null);
+    }
+
+    void speechResult(Bundle b, boolean fin) {
+        ArrayList<String> r = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        String t = r != null && !r.isEmpty() && r.get(0) != null ? r.get(0) : "";
+        if (!fin && t.isEmpty()) return;
+        js("window.MC&&MC.robi&&MC.robi.onSpeech&&MC.robi.onSpeech(" + JSONObject.quote(t) + "," + fin + ")");
+    }
+
+    void startListen() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 41);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            js("window.MC&&MC.robi&&MC.robi.onSpeechErr&&MC.robi.onSpeechErr('none')");
+            return;
+        }
+        if (speech == null) {
+            speech = SpeechRecognizer.createSpeechRecognizer(this);
+            speech.setRecognitionListener(new RecognitionListener() {
+                public void onReadyForSpeech(Bundle p) { }
+                public void onBeginningOfSpeech() { }
+                public void onRmsChanged(float v) { }
+                public void onBufferReceived(byte[] b) { }
+                public void onEndOfSpeech() { }
+                public void onError(int e) { js("window.MC&&MC.robi&&MC.robi.onSpeechErr&&MC.robi.onSpeechErr(" + (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "'denied'" : String.valueOf(e)) + ")"); }
+                public void onResults(Bundle b) { speechResult(b, true); }
+                public void onPartialResults(Bundle b) { speechResult(b, false); }
+                public void onEvent(int t, Bundle b) { }
+            });
+        }
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU");
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try {
+            speech.startListening(i);
+        } catch (Exception e) {
+            js("window.MC&&MC.robi&&MC.robi.onSpeechErr&&MC.robi.onSpeechErr('x')");
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code != 41) return;
+        boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        js("window.MC&&MC.robi&&MC.robi.onSpeechErr&&MC.robi.onSpeechErr(" + (ok ? "'again'" : "'denied'") + ")");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (speech != null) {
+            try { speech.destroy(); } catch (Exception e) { }
+            speech = null;
+        }
+        super.onDestroy();
+    }
+
     class Bridge {
+        @JavascriptInterface
+        public boolean canListen() {
+            return SpeechRecognizer.isRecognitionAvailable(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void listenStart() {
+            runOnUiThread(new Runnable() { public void run() { startListen(); } });
+        }
+
+        @JavascriptInterface
+        public void listenStop() {
+            runOnUiThread(new Runnable() { public void run() {
+                if (speech != null) try { speech.stopListening(); } catch (Exception e) { }
+            } });
+        }
+
         @JavascriptInterface
         public String version() {
             try {

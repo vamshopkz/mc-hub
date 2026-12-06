@@ -3,3 +3,5 @@ build/
 .DS_Store
 screens/
 web/_*.js
+tools/robi/raw/
+tools/robi/ogg/
