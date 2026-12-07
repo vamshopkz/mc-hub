@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Настоящие скины блогеров: tools/realskins/*.png (64×64) -> web/js/realskins.js.
+"""Настоящие скины (блогеры и наши герои «Мурдо и друзья»): tools/realskins/*.png (64×64) -> web/js/realskins.js.
 Формат: base64( n[2 байта] + палитра n×RGBA + индексы (1 байт, если n<=256, иначе 2) )."""
 import base64, os, struct
 from PIL import Image
@@ -10,6 +10,10 @@ SRC = {  # откуда взят каждый скин (самые популя�
     'tumka': 'minecraft-inside.ru/skins 247049 «Тумка»',
     'lololoshka': 'minecraft-inside.ru/skins 29441 «Лололошка» (64×32 -> 64×64)',
     'nubik': 'namemc.com skin 462971fd07da6f6b «Нубик»',
+    # «Мурдо и друзья» — наши герои (нарисованы по картинке, ~/CODE/mc-skins/white-gold-mage/make_skin.py), подборка в skinlib6.js
+    'murdo': 'свой герой «Мурдо»', 'rumdo': 'свой герой «Румдо»', 'purdo': 'свой герой «Пурдо»', 'pando': 'свой герой «Пандо»',
+    'lyumdo': 'своя героиня «Люмдо»', 'sindo': 'свой герой «Синдо»', 'lamdo': 'свой герой «Ламдо»', 'goldo': 'свой герой «Голдо»',
+    'ledo': 'свой герой «Ледо»', 'shado': 'свой герой «Шадо»',
 }
 out = ["'use strict';", '// Настоящие скины блогеров (пиксель в пиксель). Генерирует tools/make_realskins.py.']
 for k in SRC: out.append('// ' + k + ': ' + SRC[k])

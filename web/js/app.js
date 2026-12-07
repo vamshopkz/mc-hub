@@ -156,7 +156,7 @@
   function cardHTML(item) {
     const real = item.cat === 'skins' || MC.packs.real(item), inB = buildSet().has(item.id);
     const tagL = item.mine || item.aiMine ? '<span class="cmy">МОЙ</span>' : item.community ? '<span class="cmy by">' + I('user', 11) + E(item.by || 'игрок') + '</span>' : '';
-    const meta = item.gen ? I('sparkle', 12) + ' собран по запросу' : item.mine ? I('edit', 12) + ' мой скин' : item.aiMine ? I('sparkle', 12) + ' создано ИИ' : item.community ? I('sparkle', 12) + ' от игрока' : I('download', 12) + ' ' + MC.fmtCount(item.dl);
+    const meta = item.gen ? I('sparkle', 12) + ' собран по запросу' : item.mine ? I('edit', 12) + ' мой скин' : item.aiMine ? I('sparkle', 12) + ' создано ИИ' : item.community ? I('sparkle', 12) + ' от игрока' : item.hero ? I('sparkle', 12) + ' наш герой' : I('download', 12) + ' ' + MC.fmtCount(item.dl);
     return '<div class="card' + (item.cat === 'skins' ? ' skin' : '') + (real ? '' : ' soon') + '" data-id="' + E(item.id) + '"><div class="cimg"><img data-id="' + E(item.id) + '" alt=""><span class="dots"><i></i><i></i><i></i></span>' + tagL + (item.cat !== 'skins' ? (real ? '<span class="creal">' + I('check', 12) + 'в игре</span>' : '<span class="creal soon">скоро</span>') : '') + (inB ? '<span class="cinb">' + I('layers', 13) + '</span>' : '') + dlBadge(item) + (item.cat === 'skins' && favSet().has(item.id) ? '<span class="cfav">' + HEART(17) + '</span>' : '') + '</div><div class="ctitle">' + E(item.name) + '</div><div class="cmeta"><span>' + meta + '</span><span>' + MC.fmtMB(item.size) + '</span></div></div>';
   }
   function fillGrid(grid, items, empty, pre) {
@@ -183,11 +183,12 @@
   app.skinSeen = id => { const r = MC.store.get('skinRecent', []).filter(x => x !== id); r.unshift(id); MC.store.set('skinRecent', r.slice(0, 40)); };
   const normS = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
   const plural = n => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'скин' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'скина' : 'скинов'; };
-  // порядок: сначала проверенные, потом вперемешку по видам — чтобы рядом не стояли 20 одинаковых слизней
+  // порядок: сначала наши герои (Мурдо и друзья), потом проверенные, потом вперемешку по видам — чтобы рядом не стояли 20 одинаковых слизней
   let skOrder = null;
   function skinOrder() {
     if (skOrder) return skOrder;
-    const cat = MC.catalog.filter(i => i.cat === 'skins'), first = cat.filter(i => !/^s-g-/.test(i.id)).sort((a, b) => b.dl - a.dl);
+    const all = MC.catalog.filter(i => i.cat === 'skins'), cat = all.filter(i => !i.hero);
+    const first = all.filter(i => i.hero).concat(cat.filter(i => !/^s-g-/.test(i.id)).sort((a, b) => b.dl - a.dl));
     const groups = new Map();
     for (const it of cat.filter(i => /^s-g-/.test(i.id)).sort((a, b) => b.dl - a.dl)) { const k = (it.skin.lib || (it.skin.real ? 'real' : 'x')) + '|' + ((it.cols || [])[0] || ''); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
     const gs = Array.from(groups.values()), out = first;
@@ -215,6 +216,7 @@
   const SQ_STOP = /^(скин|скины|скинов|скина|скину|скинах|скинчик|скинчики|скинчиков|майнкрафт|майнкрафта|майна|minecraft|mcpe|мне|хочу|найди|найти|покажи|показать|все|всё|всех|самые|самый|какие|какой|есть|ли|пж|пожалуйста|плиз|бесплатно|бесплатные|скачать|новые|топ|лучшие|крутые|красивые|для)$/;
   const SQ_PREP = /^(в|во|с|со|из|на|у|к|от|до|под|над|по|о|об|при|про|за|без|и|а|или)$/;
   const SQ_COLS = [
+    ['murdo', /(^| )(мурдо и друзья|друзья мурдо|мурдо и его друзья|наши герои|герои мурдо)(?= |$)/],
     ['ny', /(^| )(новогодн\S*|нов(ый|ого|ом|ому)? год\S*|рождеств\S*|праздничн\S*)(?= |$)/],
     ['winter', /(^| )(зимн\S*|зима|зиму|зимой|зимы)(?= |$)/], ['spring', /(^| )(весенн\S*|весна|весну|весной|весны)(?= |$)/],
     ['summer', /(^| )(летн\S*|лето|летом|лета)(?= |$)/], ['autumn', /(^| )(осенн\S*|осень|осенью|осени)(?= |$)/],
@@ -462,7 +464,7 @@
     let demo = null, raf = 0, unsub = null;
     const w = sheet('<div class="dprev' + (sk ? ' skin' : '') + '"><canvas class="dcv"></canvas>' + (sk ? '<div class="dhint">' + I('rotate', 15) + ' крути пальцем</div>' : '') + '</div><div class="dctl"></div>' +
       '<div class="dhead"><div class="dhl"><div class="dcat">' + MC.catName[item.cat] + (item.mine || item.aiMine ? ' · мой' : '') + (item.community ? ' · от ' + E(item.by || 'игрока') : '') + '</div><h2 class="dtitle">' + E(item.name) + '</h2></div>' + (sk && !item.shared && !item.gen ? '<button class="ibtn fav' + (favSet().has(item.id) ? ' on' : '') + '" aria-label="В избранное">' + HEART(24) + '</button>' : '') + '<button class="ibtn shr" aria-label="Поделиться">' + I('share', 22) + '</button></div>' +
-      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community || item.gen ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21.80+</span></div>' +
+      '<div class="dstats">' + (item.mine || item.shared || item.aiMine || item.community || item.gen || item.hero ? '' : '<span>' + I('download', 15) + MC.fmtCount(item.dl) + '</span>') + '<span>' + I('cube', 15) + MC.fmtMB(item.size) + '</span><span>Minecraft 1.21.80+</span></div>' +
       '<p class="ddesc">' + E(item.desc) + '</p>' +
       (item.feats.length ? '<ul class="dfeats">' + item.feats.map(f => '<li>' + I('sparkle', 13) + E(f) + '</li>').join('') + '</ul>' : '') +
       (real && item.cat === 'mods' && MC.inv ? '<div class="dinv"></div>' : '') +

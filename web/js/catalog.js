@@ -108,7 +108,7 @@
   if (MC.skinlib && MC.skinlib.catalog) {
     const L = MC.skinlib;
     for (const it of C) if (it.cat === 'skins') { const k = it.id.slice(2); if (L.OLD[k]) { it.skin = L.OLD[k]; it.feats = ['Проработан каждый пиксель: свет, тень, складки', 'Скин-пак для Minecraft', 'Можно изменить в редакторе']; } it.cols = L.OLD_COLS[k] || []; }
-    for (const s of L.catalog()) SKN(s.id, s.name, s.dl, s.skin, s.tags, s.desc, { cols: s.cols });
+    for (const s of L.catalog()) SKN(s.id, s.name, s.dl, s.skin, s.tags, s.desc, Object.assign({ cols: s.cols }, s.extra || {}));
   }
 
   // ---------------- ЧИТЫ ----------------
