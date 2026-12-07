@@ -163,11 +163,12 @@
     grid.innerHTML = (pre || '') + (items.length ? items.map(cardHTML).join('') : '<div class="empty">' + (empty || 'Ничего не найдено') + '</div>');
     app.watchImgs(grid);
   }
-  function gridClicks(grid, fn) { grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; if (c.dataset.act === 'ai') return state.tab === 'skins' ? openCreate() : openAI(state.tab); if (c.dataset.act === 'build') return openBuild(); (fn || openItem)(c.dataset.id); }); }
+  function gridClicks(grid, fn) { grid.addEventListener('click', e => { const c = e.target.closest('.card'); if (!c) return; if (c.dataset.act === 'ai') return state.tab === 'skins' ? openCreate() : openAI(state.tab); if (c.dataset.act === 'build') return openBuild(); if (c.dataset.act === 'allpic') return MC.allSkins.open(); (fn || openItem)(c.dataset.id); }); }
   const WORD = { mods: 'мод', shaders: 'шейдер', skins: 'скин', cheats: 'чит' };
   function specialCards(tab) {
     const sk = tab === 'skins' ? ' skin' : '', n = buildSet().size;
     let h = '<div class="card special' + sk + '" data-act="ai"><div class="cimg sp"><span class="spic">' + I('plus', 40) + '</span><span class="spai">' + I('sparkle', 14) + 'ИИ</span></div><div class="ctitle">' + (tab === 'skins' ? 'Создать скин' : 'Создать с ИИ') + '</div><div class="cmeta"><span>свой ' + WORD[tab] + '</span></div></div>';
+    if (tab === 'skins') h += '<div class="card special' + sk + '" data-act="allpic"><div class="cimg sp p"><span class="spic">' + I('image', 36) + '</span></div><div class="ctitle">Все скины</div><div class="cmeta"><span>одной картинкой</span></div></div>';
     if (tab !== 'skins') h += '<div class="card special build" data-act="build"><div class="cimg sp b"><span class="spic">' + I('layers', 38) + '</span>' + (n ? '<span class="spn">' + n + '</span>' : '') + '</div><div class="ctitle">Моя сборка</div><div class="cmeta"><span>всё в одном паке</span></div></div>';
     return h;
   }

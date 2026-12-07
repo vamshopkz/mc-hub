@@ -117,7 +117,8 @@ public class MainActivity extends Activity {
     }
 
     static String mimeFor(String name) {
-        return name.toLowerCase(Locale.ROOT).endsWith(".png") ? "image/png" : "application/octet-stream";
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.endsWith(".png") ? "image/png" : n.endsWith(".jpg") || n.endsWith(".jpeg") ? "image/jpeg" : "application/octet-stream";
     }
 
     File writeShare(String name, String b64) throws Exception {
@@ -316,6 +317,54 @@ public class MainActivity extends Activity {
                         startActivity(ch);
                     } catch (ActivityNotFoundException e) {
                         Toast.makeText(MainActivity.this, "Нет приложения для этого файла", Toast.LENGTH_SHORT).show();
+                    }
+                } });
+                return "ok";
+            } catch (Exception e) {
+                return "error";
+            }
+        }
+
+        // картинка в Галерею: Pictures/MC HUB (старые Android — как файл в «Загрузки»)
+        @JavascriptInterface
+        public String saveImage(String name, String b64, String mime) {
+            if (Build.VERSION.SDK_INT < 29) return saveFile(name, b64, mime);
+            try {
+                byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/MC HUB");
+                Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (u == null) return "error";
+                try (OutputStream o = getContentResolver().openOutputStream(u)) {
+                    o.write(data);
+                }
+                return "ok";
+            } catch (Exception e) {
+                return "error";
+            }
+        }
+
+        // отправить картинку: WhatsApp, Telegram и т.д.
+        @JavascriptInterface
+        public String shareImage(String name, String b64, String mime, String text) {
+            try {
+                File f = writeShare(name, b64);
+                Uri uri = Uri.parse("content://" + Files.AUTH + "/" + Uri.encode(f.getName()));
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType(mime);
+                i.putExtra(Intent.EXTRA_STREAM, uri);
+                if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
+                i.setClipData(ClipData.newRawUri("", uri));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                final Intent ch = Intent.createChooser(i, "Отправить картинку");
+                ch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(new Runnable() { public void run() {
+                    try {
+                        startActivity(ch);
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Нет приложения, чтобы отправить", Toast.LENGTH_SHORT).show();
                     }
                 } });
                 return "ok";

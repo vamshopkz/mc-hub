@@ -37,7 +37,7 @@ public class Files extends ContentProvider {
     @Override
     public String getType(Uri uri) {
         String n = String.valueOf(uri.getLastPathSegment()).toLowerCase(Locale.ROOT);
-        return n.endsWith(".png") ? "image/png" : "application/octet-stream";
+        return n.endsWith(".png") ? "image/png" : n.endsWith(".jpg") || n.endsWith(".jpeg") ? "image/jpeg" : "application/octet-stream";
     }
 
     @Override
